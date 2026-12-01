@@ -132,19 +132,6 @@ button:focus-visible,
   padding-left: 12px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-right: 4px;
-}
-
-.brand-name {
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.1px;
-}
-
 .repo-switcher,
 .branch-switcher {
   max-width: 260px;
