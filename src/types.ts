@@ -102,6 +102,12 @@ export type GitAction =
   | { type: "createBranch"; name: string; checkout: boolean }
   | { type: "deleteBranch"; name: string; force: boolean }
   | { type: "deleteRemoteBranch"; remote: string; branch: string }
+  | {
+      type: "createWorktree";
+      path: string;
+      branch: string;
+      newBranch: string | null;
+    }
   | { type: "renameBranch"; oldName: string; newName: string }
   | { type: "fetch"; remote: string | null }
   | { type: "pull"; remote: string | null; rebase: boolean }

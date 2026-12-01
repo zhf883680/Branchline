@@ -46,6 +46,7 @@ Branchline 是一款支持 Windows 与 macOS 的 Git 桌面客户端。它保留
 - 本地和远端分支按 `/` 组成可折叠文件夹树。
 - 创建、重命名、检出和删除本地分支。
 - 经确认后删除远端分支。
+- 从分支右键菜单创建 Git Worktree。
 - 创建和删除标签。
 - 创建、恢复和删除 stash。
 
@@ -143,12 +144,12 @@ npm run tauri build
 macOS 构建产物：
 
 - `src-tauri/target/release/bundle/macos/Branchline.app`
-- `src-tauri/target/release/bundle/dmg/Branchline_0.1.0_aarch64.dmg`
+- `src-tauri/target/release/bundle/dmg/Branchline_0.1.1_aarch64.dmg`
 
 Windows 构建产物：
 
-- `src-tauri/target/release/bundle/nsis/Branchline_0.1.0_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/Branchline_0.1.0_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/Branchline_0.1.1_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/Branchline_0.1.1_x64_en-US.msi`
 
 ## 从终端打开仓库
 
@@ -179,7 +180,7 @@ docs/screenshots/     README 截图
 
 ## 当前范围
 
-Branchline 支持 Windows 与 macOS。交互式历史编辑、子模块专用面板、Git LFS 管理、worktree 管理和逐 hunk 暂存暂时没有独立界面；使用这些能力的仓库仍可通过现有的提交、分支和工作区操作正常使用。
+Branchline 支持 Windows 与 macOS。交互式历史编辑、子模块专用面板、Git LFS 管理和逐 hunk 暂存暂时没有独立界面；使用这些能力的仓库仍可通过现有的提交、分支和工作区操作正常使用。
 
 ## 致谢
 

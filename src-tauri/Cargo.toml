@@ -1,6 +1,6 @@
 [package]
 name = "rebased-rust"
-version = "0.1.0"
+version = "0.1.1"
 description = "Branchline: a Git desktop client built with Rust"
 authors = ["Rebased Rust contributors"]
 edition = "2021"

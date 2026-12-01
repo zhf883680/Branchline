@@ -676,6 +676,12 @@ button:focus-visible,
   cursor: default;
 }
 
+.tree-chevron-spacer {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
 .branch-row:hover {
   background: #292b30;
 }

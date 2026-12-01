@@ -126,12 +126,12 @@ export default function App() {
     });
   }, [author, commits, dateFilter, query]);
   const activeDiffTab = diffTabs.find((tab) => tab.id === activeCenterTab);
-  const appWindow = getCurrentWindow();
 
   function startWindowDrag(event: React.MouseEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
+    if (!("__TAURI_INTERNALS__" in window)) return;
     event.preventDefault();
-    void appWindow.startDragging();
+    void getCurrentWindow().startDragging();
   }
 
   const notify = useCallback((message: string, type: ToastState["type"] = "success") => {
@@ -386,6 +386,49 @@ export default function App() {
         } finally {
           setInitialLoading(false);
         }
+      },
+    });
+  }
+
+  async function promptCreateWorktree(branchName: string) {
+    const parent = await open({
+      directory: true,
+      multiple: false,
+      title: `选择 ${branchName} 的 Worktree 父目录`,
+    });
+    if (typeof parent !== "string") return;
+    setDialog({
+      title: "创建 Worktree",
+      description: `将从 ${branchName} 创建 Worktree。若该分支已在当前工作区检出，请填写新分支名。`,
+      fields: [
+        {
+          key: "name",
+          label: "目录名",
+          initialValue: sanitizeDirectoryName(branchName),
+        },
+        {
+          key: "newBranch",
+          label: "新分支名（可选）",
+          placeholder: "留空则直接检出所选分支",
+        },
+      ],
+      confirmText: "创建",
+      onConfirm: async (values) => {
+        const name = values.name.trim();
+        if (!name || name.includes("/") || name.includes("\\")) {
+          notify("目录名不能为空，也不能包含路径分隔符", "error");
+          return false;
+        }
+        const separator = parent.includes("\\") ? "\\" : "/";
+        const target = `${parent.replace(/[\\/]+$/, "")}${separator}${name}`;
+        const created = await perform({
+          type: "createWorktree",
+          path: target,
+          branch: branchName,
+          newBranch: values.newBranch.trim() || null,
+        });
+        if (created) rememberRepo(target);
+        return created;
       },
     });
   }
@@ -986,6 +1029,7 @@ export default function App() {
               onSelectHistory={selectHistory}
               onCheckout={handleBranchReference}
               onCopyBranch={copyText}
+              onCreateWorktree={promptCreateWorktree}
               onCreateBranch={promptCreateBranch}
               onCreateTag={promptCreateTag}
               onStash={promptStash}
@@ -1176,6 +1220,15 @@ function loadRecents(): string[] {
 
 function basename(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+}
+
+function sanitizeDirectoryName(branch: string): string {
+  return branch
+    .split("/")
+    .filter(Boolean)
+    .join("-")
+    .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+    .replace(/^-+|-+$/g, "") || "worktree";
 }
 
 function errorMessage(error: unknown): string {

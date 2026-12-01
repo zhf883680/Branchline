@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,11 @@ pub enum GitAction {
     DeleteRemoteBranch {
         remote: String,
         branch: String,
+    },
+    CreateWorktree {
+        path: String,
+        branch: String,
+        new_branch: Option<String>,
     },
     RenameBranch {
         old_name: String,
@@ -124,6 +130,11 @@ pub fn execute_action(repo: &Path, action: GitAction) -> GitResult<String> {
         GitAction::DeleteRemoteBranch { remote, branch } => {
             delete_remote_branch(repo, &remote, &branch)
         }
+        GitAction::CreateWorktree {
+            path,
+            branch,
+            new_branch,
+        } => create_worktree(repo, &path, &branch, new_branch.as_deref()),
         GitAction::RenameBranch { old_name, new_name } => rename_branch(repo, &old_name, &new_name),
         GitAction::Fetch { remote } => fetch(repo, remote.as_deref()),
         GitAction::Pull { remote, rebase } => pull(repo, remote.as_deref(), rebase),
@@ -270,6 +281,55 @@ fn delete_remote_branch(repo: &Path, remote: &str, branch: &str) -> GitResult<St
     let branch = validate_branch_name(branch)?;
     super::command::run(repo, &["push", "--delete", remote, branch])?;
     Ok(format!("已删除远端分支 {remote}/{branch}"))
+}
+
+fn create_worktree(
+    repo: &Path,
+    target: &str,
+    branch: &str,
+    new_branch: Option<&str>,
+) -> GitResult<String> {
+    let target = PathBuf::from(target.trim());
+    if !target.is_absolute() {
+        return Err(GitError::Invalid("Worktree 目标目录必须是绝对路径".into()));
+    }
+    if target.exists() {
+        if !target.is_dir() {
+            return Err(GitError::Invalid("Worktree 目标必须是目录".into()));
+        }
+        let empty = fs::read_dir(&target)
+            .map_err(|error| GitError::Io(error.to_string()))?
+            .next()
+            .is_none();
+        if !empty {
+            return Err(GitError::Invalid(
+                "Worktree 目标目录必须不存在或为空".into(),
+            ));
+        }
+    }
+
+    let branch = validate_revision(branch)?;
+    let target_text = target.to_string_lossy();
+    let snapshot = open_repository(repo)?;
+    let remote_branch = snapshot.branches.iter().find(|item| {
+        item.remote && item.name == branch && item.full_name.starts_with("refs/remotes/")
+    });
+
+    let mut args = vec!["worktree", "add"];
+    if let Some(new_branch) = new_branch.filter(|name| !name.trim().is_empty()) {
+        let new_branch = validate_new_ref(repo, new_branch.trim(), true)?;
+        args.extend(["-b", new_branch]);
+    } else if remote_branch.is_some() {
+        let local_name = branch
+            .split_once('/')
+            .map(|(_, name)| name)
+            .unwrap_or(branch);
+        let local_name = validate_new_ref(repo, local_name, true)?;
+        args.extend(["--track", "-b", local_name]);
+    }
+    args.extend([&target_text, branch]);
+    super::command::run(repo, &args)?;
+    Ok(format!("Worktree 已创建：{}", target.display()))
 }
 
 fn rename_branch(repo: &Path, old_name: &str, new_name: &str) -> GitResult<String> {

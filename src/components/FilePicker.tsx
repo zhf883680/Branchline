@@ -33,7 +33,14 @@ export function FilePicker({ files, selectedFile, onSelect }: Props) {
         type="button"
         className={`filter-control file-filter ${selectedFile ? "active" : ""}`}
         title={selectedFile ?? "选择文件查看历史"}
-        onClick={() => setOpen((current) => !current)}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          setOpen((current) => !current);
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) setOpen(true);
+        }}
       >
         <FileSearch size={14} />
         <span>{selectedFile ? basename(selectedFile) : "全部文件"}</span>
@@ -43,6 +50,7 @@ export function FilePicker({ files, selectedFile, onSelect }: Props) {
             tabIndex={0}
             className="file-filter-clear"
             aria-label="清除文件筛选"
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
               onSelect(null);

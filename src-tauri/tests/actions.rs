@@ -173,6 +173,50 @@ fn deletes_a_branch_from_the_selected_remote() {
 }
 
 #[test]
+fn creates_a_worktree_for_another_local_branch() {
+    let source = repository();
+    git(source.path(), &["branch", "feature"]);
+    let worktrees = TempDir::new().unwrap();
+    let worktree = worktrees.path().join("feature-worktree");
+
+    execute_action(
+        source.path(),
+        GitAction::CreateWorktree {
+            path: worktree.to_string_lossy().into_owned(),
+            branch: "feature".into(),
+            new_branch: None,
+        },
+    )
+    .expect("create worktree");
+
+    let snapshot = open_repository(&worktree).unwrap();
+    assert_eq!(snapshot.current_branch.as_deref(), Some("feature"));
+}
+
+#[test]
+fn creates_a_worktree_with_a_new_branch_from_the_current_branch() {
+    let source = repository();
+    let worktrees = TempDir::new().unwrap();
+    let worktree = worktrees.path().join("new-branch-worktree");
+
+    execute_action(
+        source.path(),
+        GitAction::CreateWorktree {
+            path: worktree.to_string_lossy().into_owned(),
+            branch: "main".into(),
+            new_branch: Some("worktree/main-work".into()),
+        },
+    )
+    .expect("create worktree");
+
+    let snapshot = open_repository(&worktree).unwrap();
+    assert_eq!(
+        snapshot.current_branch.as_deref(),
+        Some("worktree/main-work")
+    );
+}
+
+#[test]
 fn deserializes_the_camel_case_frontend_action_contract() {
     let action: GitAction = serde_json::from_str(
         r#"{"type":"push","remote":"origin","branch":"main","setUpstream":true,"forceWithLease":false}"#,
@@ -190,6 +234,27 @@ fn deserializes_the_camel_case_frontend_action_contract() {
             assert_eq!(branch.as_deref(), Some("main"));
             assert!(set_upstream);
             assert!(!force_with_lease);
+        }
+        _ => panic!("unexpected action"),
+    }
+}
+
+#[test]
+fn deserializes_the_worktree_frontend_action() {
+    let action: GitAction = serde_json::from_str(
+        r#"{"type":"createWorktree","path":"/tmp/worktree","branch":"main","newBranch":"worktree/main"}"#,
+    )
+    .expect("worktree action");
+
+    match action {
+        GitAction::CreateWorktree {
+            path,
+            branch,
+            new_branch,
+        } => {
+            assert_eq!(path, "/tmp/worktree");
+            assert_eq!(branch, "main");
+            assert_eq!(new_branch.as_deref(), Some("worktree/main"));
         }
         _ => panic!("unexpected action"),
     }

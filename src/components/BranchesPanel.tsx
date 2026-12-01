@@ -28,6 +28,7 @@ type Props = {
   onSelectHistory: (reference: string) => void;
   onCheckout: (reference: string) => void;
   onCopyBranch: (name: string) => void;
+  onCreateWorktree: (reference: string) => void;
   onCreateBranch: () => void;
   onCreateTag: () => void;
   onStash: () => void;
@@ -40,6 +41,7 @@ export function BranchesPanel({
   onSelectHistory,
   onCheckout,
   onCopyBranch,
+  onCreateWorktree,
   onCreateBranch,
   onCreateTag,
   onStash,
@@ -95,6 +97,10 @@ export function BranchesPanel({
       {
         label: "查看此分支历史",
         onSelect: () => onSelectHistory(name),
+      },
+      {
+        label: "创建 Worktree…",
+        onSelect: () => onCreateWorktree(name),
       },
     ];
     if (!isCurrent) {
@@ -216,6 +222,7 @@ export function BranchesPanel({
             );
           }}
         >
+          <span className="tree-chevron-spacer" aria-hidden="true" />
           {remoteBranches ? (
             <Cloud
               size={14}
