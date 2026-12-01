@@ -333,6 +333,7 @@ export function BranchesPanel({
                 ]);
               }}
             >
+              <span className="tree-chevron-spacer" aria-hidden="true" />
               <Tag size={14} />
               <span className="branch-name">{tag.name}</span>
             </div>
@@ -367,6 +368,7 @@ export function BranchesPanel({
                 ]);
               }}
             >
+              <span className="tree-chevron-spacer" aria-hidden="true" />
               <Archive size={14} />
               <span className="branch-name" title={stash.message}>
                 {stash.message.replace(/^WIP on [^:]+:\s*/, "")}

@@ -144,12 +144,12 @@ npm run tauri build
 macOS artifacts:
 
 - `src-tauri/target/release/bundle/macos/Branchline.app`
-- `src-tauri/target/release/bundle/dmg/Branchline_0.1.1_aarch64.dmg`
+- `src-tauri/target/release/bundle/dmg/Branchline_0.1.2_aarch64.dmg`
 
 Windows artifacts:
 
-- `src-tauri/target/release/bundle/nsis/Branchline_0.1.1_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/Branchline_0.1.1_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/Branchline_0.1.2_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/Branchline_0.1.2_x64_en-US.msi`
 
 ## Open a repository from the terminal
 

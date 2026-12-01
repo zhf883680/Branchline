@@ -124,7 +124,7 @@ button:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px 0 82px;
+  padding: 0 12px 0 66px;
   border-bottom: 1px solid #292b30;
   background: linear-gradient(180deg, #202126 0%, #1d1e22 100%);
 }
