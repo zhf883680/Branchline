@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 use rebased_rust::git::diff::{get_commit_diff, get_worktree_diff};
-use rebased_rust::git::log::{get_commit_details, load_log};
+use rebased_rust::git::log::{get_commit_details, load_log, load_log_for};
 use tempfile::TempDir;
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -65,6 +65,22 @@ fn loads_topological_log_with_parents_and_refs() {
 }
 
 #[test]
+fn limits_history_to_the_selected_branch_without_changing_the_worktree() {
+    let (temp, _) = setup();
+    let current_before = git(temp.path(), &["branch", "--show-current"]);
+
+    let commits = load_log_for(temp.path(), Some("feature"), 50, 0).expect("load branch history");
+
+    assert_eq!(commits.len(), 2);
+    assert!(commits.iter().any(|commit| commit.subject == "增加功能"));
+    assert!(!commits.iter().any(|commit| commit.subject == "主分支修改"));
+    assert_eq!(
+        git(temp.path(), &["branch", "--show-current"]),
+        current_before
+    );
+}
+
+#[test]
 fn reads_commit_details_and_changed_files() {
     let (temp, head) = setup();
 
@@ -73,6 +89,23 @@ fn reads_commit_details_and_changed_files() {
     assert_eq!(details.summary.subject, "合并功能分支");
     assert_eq!(details.files.len(), 1);
     assert_eq!(details.files[0].path, "feature.txt");
+}
+
+#[test]
+fn finds_the_branches_that_contain_a_commit() {
+    let (temp, _) = setup();
+    let feature_hash = git(temp.path(), &["rev-parse", "feature"]);
+
+    let details = get_commit_details(temp.path(), &feature_hash).expect("commit details");
+
+    assert!(details
+        .containing_branches
+        .iter()
+        .any(|branch| branch.name == "main" && branch.current));
+    assert!(details
+        .containing_branches
+        .iter()
+        .any(|branch| branch.name == "feature" && !branch.current));
 }
 
 #[test]

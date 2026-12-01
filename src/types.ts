@@ -75,6 +75,14 @@ export type CommitDetails = {
   summary: CommitSummary;
   body: string;
   files: CommitFile[];
+  containingBranches: ContainingBranch[];
+};
+
+export type ContainingBranch = {
+  name: string;
+  fullName: string;
+  current: boolean;
+  remote: boolean;
 };
 
 export type DiffResult = {

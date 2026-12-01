@@ -676,12 +676,60 @@ button:focus-visible,
 }
 
 .branch-row.current {
-  color: #eef1f7;
-  background: #293448;
+  color: #f0d18f;
+  background: transparent;
 }
 
 .branch-row.remote {
   color: #aeb3bf;
+}
+
+.branch-row.focused {
+  color: #eef1f7;
+  background: #303238;
+}
+
+.branch-row.history-scope,
+.branch-row.history-scope:hover {
+  color: #f3f6fc;
+  background: #304967;
+}
+
+.current-branch-icon {
+  color: #e5b567;
+  filter: drop-shadow(0 0 4px rgb(229 181 103 / 16%));
+}
+
+.ref-folder-row {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+  color: #aeb2bb;
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.ref-folder-row:hover {
+  color: #e3e5e9;
+  background: #292b30;
+}
+
+.ref-folder-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.ref-folder-row > small {
+  color: #747882;
+  font-size: 9.5px;
 }
 
 .branch-name {
@@ -701,6 +749,17 @@ button:focus-visible,
 
 .stash-row {
   height: 33px;
+}
+
+.branch-tree-hint {
+  min-height: 27px;
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  color: #737780;
+  background: #1b1c20;
+  border-top: 1px solid #2b2d32;
+  font-size: 10.5px;
 }
 
 .log-heading {
@@ -1025,6 +1084,66 @@ kbd {
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 10px;
+}
+
+.containing-branches {
+  margin-top: 15px;
+  padding: 10px;
+  border: 1px solid #30343b;
+  border-radius: 8px;
+  background: #1e2025;
+}
+
+.containing-branches-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8e939e;
+  font-size: 10.5px;
+}
+
+.containing-branch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.containing-branch {
+  height: 23px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 0 7px;
+  border: 1px solid #3a3e47;
+  border-radius: 11px;
+  color: #bfc6d5;
+  background: #292d34;
+  cursor: pointer;
+}
+
+.containing-branch:hover {
+  color: #f1f4f9;
+  background: #344154;
+  border-color: #485b77;
+}
+
+.containing-branch.current {
+  color: #c6d9ff;
+  background: #263b5e;
+  border-color: #365884;
+}
+
+.containing-branch span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.containing-branch small {
+  color: #87a8dd;
+  font-size: 9px;
 }
 
 .commit-body {

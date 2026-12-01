@@ -22,6 +22,7 @@ pub struct CommitDetails {
     pub summary: CommitSummary,
     pub body: String,
     pub files: Vec<CommitFile>,
+    pub containing_branches: Vec<ContainingBranch>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -32,24 +33,44 @@ pub struct CommitFile {
     pub original_path: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContainingBranch {
+    pub name: String,
+    pub full_name: String,
+    pub current: bool,
+    pub remote: bool,
+}
+
 pub fn load_log(repo: &Path, limit: usize, skip: usize) -> GitResult<Vec<CommitSummary>> {
+    load_log_for(repo, None, limit, skip)
+}
+
+pub fn load_log_for(
+    repo: &Path,
+    reference: Option<&str>,
+    limit: usize,
+    skip: usize,
+) -> GitResult<Vec<CommitSummary>> {
     let limit = limit.clamp(1, 5_000);
     let format = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s%x1e";
     let max_count = format!("--max-count={limit}");
     let skip_count = format!("--skip={skip}");
     let format_arg = format!("--format={format}");
-    let output = super::command::run_allow_failure(
-        repo,
-        &[
-            "log",
-            "--all",
-            "--date-order",
-            "--decorate=short",
-            &max_count,
-            &skip_count,
-            &format_arg,
-        ],
-    )?;
+    let mut args = vec!["log"];
+    if let Some(reference) = reference {
+        args.push(validate_revision(reference)?);
+    } else {
+        args.push("--all");
+    }
+    args.extend([
+        "--date-order",
+        "--decorate=short",
+        &max_count,
+        &skip_count,
+        &format_arg,
+    ]);
+    let output = super::command::run_allow_failure(repo, &args)?;
 
     if !output.stderr.trim().is_empty() && output.stdout.is_empty() {
         return Err(GitError::Git(output.stderr));
@@ -122,11 +143,45 @@ pub fn get_commit_details(repo: &Path, hash: &str) -> GitResult<CommitDetails> {
             hash,
         ],
     )?;
+    let branches_output = super::command::run(
+        repo,
+        &[
+            "for-each-ref",
+            &format!("--contains={hash}"),
+            "--format=%(refname)%1f%(refname:short)%1f%(HEAD)",
+            "refs/heads",
+            "refs/remotes",
+        ],
+    )?;
+    let mut containing_branches: Vec<_> = branches_output
+        .stdout
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<_> = line.split('\x1f').collect();
+            if fields.len() < 3 || fields[0].ends_with("/HEAD") {
+                return None;
+            }
+            Some(ContainingBranch {
+                full_name: fields[0].to_owned(),
+                name: fields[1].to_owned(),
+                current: fields[2] == "*",
+                remote: fields[0].starts_with("refs/remotes/"),
+            })
+        })
+        .collect();
+    containing_branches.sort_by(|left, right| {
+        right
+            .current
+            .cmp(&left.current)
+            .then(left.remote.cmp(&right.remote))
+            .then(left.name.cmp(&right.name))
+    });
 
     Ok(CommitDetails {
         summary,
         body,
         files: parse_name_status(&files_output.stdout),
+        containing_branches,
     })
 }
 

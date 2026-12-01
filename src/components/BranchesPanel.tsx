@@ -1,20 +1,31 @@
 import {
+  Archive,
   ChevronDown,
   ChevronRight,
   Cloud,
+  Folder,
+  FolderOpen,
   GitBranch,
   Plus,
   Tag,
-  Archive,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import type { RepositorySnapshot } from "../types";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { BranchInfo, RepositorySnapshot } from "../types";
 import type { ContextMenuItem } from "./ContextMenu";
 import { IconButton } from "./IconButton";
 import { formatRelativeTime } from "../lib/format";
+import { buildRefTree, type RefTreeNode } from "../lib/ref-tree";
 
 type Props = {
   snapshot: RepositorySnapshot;
+  historyReference: string | null;
+  onSelectHistory: (reference: string) => void;
   onCheckout: (reference: string) => void;
   onCreateBranch: () => void;
   onCreateTag: () => void;
@@ -24,6 +35,8 @@ type Props = {
 
 export function BranchesPanel({
   snapshot,
+  historyReference,
+  onSelectHistory,
   onCheckout,
   onCreateBranch,
   onCreateTag,
@@ -32,13 +45,30 @@ export function BranchesPanel({
 }: Props) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [focusedReference, setFocusedReference] = useState<string | null>(
+    historyReference,
+  );
   const normalized = query.trim().toLocaleLowerCase();
-  const local = snapshot.branches.filter(
-    (branch) => !branch.remote && branch.name.toLocaleLowerCase().includes(normalized),
+  const local = useMemo(
+    () =>
+      snapshot.branches.filter(
+        (branch) =>
+          !branch.remote &&
+          branch.name.toLocaleLowerCase().includes(normalized),
+      ),
+    [normalized, snapshot.branches],
   );
-  const remote = snapshot.branches.filter(
-    (branch) => branch.remote && branch.name.toLocaleLowerCase().includes(normalized),
+  const remote = useMemo(
+    () =>
+      snapshot.branches.filter(
+        (branch) =>
+          branch.remote &&
+          branch.name.toLocaleLowerCase().includes(normalized),
+      ),
+    [normalized, snapshot.branches],
   );
+  const localTree = useMemo(() => buildRefTree(local), [local]);
+  const remoteTree = useMemo(() => buildRefTree(remote), [remote]);
   const tags = snapshot.tags.filter((tag) =>
     tag.name.toLocaleLowerCase().includes(normalized),
   );
@@ -50,35 +80,151 @@ export function BranchesPanel({
     [normalized, snapshot.stashes],
   );
 
+  useEffect(() => {
+    setFocusedReference(historyReference);
+  }, [historyReference]);
+
   function toggle(section: string) {
     setCollapsed((current) => ({ ...current, [section]: !current[section] }));
   }
 
   function branchMenu(name: string, isCurrent: boolean, isRemote: boolean) {
-    const items: ContextMenuItem[] = [];
+    const items: ContextMenuItem[] = [
+      {
+        label: "查看此分支历史",
+        onSelect: () => onSelectHistory(name),
+      },
+    ];
     if (!isCurrent) {
       items.push({
-        label: isRemote ? "检出并建立本地分支" : "检出",
+        label: isRemote ? "检出并建立本地分支" : "检出分支",
         onSelect: () => onCheckout(name),
       });
-    }
-    items.push(
-      {
-        label: "合并到当前分支",
-        onSelect: () => onCheckout(`merge:${name}`),
-      },
-      {
-        label: "将当前分支变基到此分支",
-        onSelect: () => onCheckout(`rebase:${name}`),
-      },
-    );
-    if (!isRemote) {
       items.push(
-        { label: "重命名分支", onSelect: () => onCheckout(`rename:${name}`) },
-        { label: "删除分支", danger: true, onSelect: () => onCheckout(`delete:${name}`) },
+        {
+          label: "合并到当前分支",
+          onSelect: () => onCheckout(`merge:${name}`),
+        },
+        {
+          label: "将当前分支变基到此分支",
+          onSelect: () => onCheckout(`rebase:${name}`),
+        },
       );
     }
+    if (!isRemote) {
+      items.push({
+        label: "重命名分支",
+        onSelect: () => onCheckout(`rename:${name}`),
+      });
+      if (!isCurrent) {
+        items.push({
+          label: "删除分支",
+          danger: true,
+          onSelect: () => onCheckout(`delete:${name}`),
+        });
+      }
+    }
     return items;
+  }
+
+  function renderBranchNodes(
+    nodes: RefTreeNode<BranchInfo>[],
+    depth: number,
+    remoteBranches: boolean,
+  ): ReactNode {
+    return nodes.map((node) => {
+      if (node.type === "folder") {
+        const isCollapsed = Boolean(collapsed[`tree:${node.path}`]);
+        return (
+          <Fragment key={node.path}>
+            <button
+              type="button"
+              className="ref-folder-row"
+              style={{ paddingLeft: 10 + depth * 16 }}
+              onClick={() =>
+                setCollapsed((current) => ({
+                  ...current,
+                  [`tree:${node.path}`]: !isCollapsed,
+                }))
+              }
+              title={node.path}
+            >
+              {isCollapsed ? (
+                <ChevronRight size={13} />
+              ) : (
+                <ChevronDown size={13} />
+              )}
+              {isCollapsed ? <Folder size={14} /> : <FolderOpen size={14} />}
+              <span>{node.name}</span>
+              <small>{countLeaves(node)}</small>
+            </button>
+            {!isCollapsed &&
+              renderBranchNodes(node.children, depth + 1, remoteBranches)}
+          </Fragment>
+        );
+      }
+
+      const branch = node.data;
+      const isHistoryScope = historyReference === branch.name;
+      const isFocused = focusedReference === branch.name;
+      return (
+        <div
+          key={branch.fullName}
+          className={[
+            "branch-row",
+            remoteBranches ? "remote" : "",
+            branch.current ? "current" : "",
+            isFocused ? "focused" : "",
+            isHistoryScope ? "history-scope" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          style={{ paddingLeft: 10 + depth * 16 }}
+          role="button"
+          tabIndex={0}
+          title={`${branch.name}\n单击选中，双击查看历史；右键进行 Git 操作`}
+          onClick={() => setFocusedReference(branch.name)}
+          onDoubleClick={() => {
+            setFocusedReference(branch.name);
+            onSelectHistory(branch.name);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              setFocusedReference(branch.name);
+              onSelectHistory(branch.name);
+            }
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setFocusedReference(branch.name);
+            onContextMenu(
+              event.clientX,
+              event.clientY,
+              branchMenu(branch.name, branch.current, remoteBranches),
+            );
+          }}
+        >
+          {remoteBranches ? (
+            <Cloud
+              size={14}
+              className={branch.current ? "current-branch-icon" : ""}
+            />
+          ) : (
+            <GitBranch
+              size={14}
+              className={branch.current ? "current-branch-icon" : ""}
+            />
+          )}
+          <span className="branch-name">{node.name}</span>
+          {(branch.ahead > 0 || branch.behind > 0) && (
+            <span className="track-count">
+              {branch.ahead > 0 && `↑${branch.ahead}`}
+              {branch.behind > 0 && `↓${branch.behind}`}
+            </span>
+          )}
+        </div>
+      );
+    });
   }
 
   return (
@@ -116,29 +262,7 @@ export function BranchesPanel({
           onToggle={() => toggle("local")}
           count={local.length}
         >
-          {local.map((branch) => (
-            <div
-              key={branch.fullName}
-              className={`branch-row ${branch.current ? "current" : ""}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => !branch.current && onCheckout(branch.name)}
-              onKeyDown={(event) => event.key === "Enter" && !branch.current && onCheckout(branch.name)}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                onContextMenu(event.clientX, event.clientY, branchMenu(branch.name, branch.current, false));
-              }}
-            >
-              <GitBranch size={14} />
-              <span className="branch-name">{branch.name}</span>
-              {(branch.ahead > 0 || branch.behind > 0) && (
-                <span className="track-count">
-                  {branch.ahead > 0 && `↑${branch.ahead}`}
-                  {branch.behind > 0 && `↓${branch.behind}`}
-                </span>
-              )}
-            </div>
-          ))}
+          {renderBranchNodes(localTree, 0, false)}
         </BranchSection>
         <BranchSection
           title="远端"
@@ -147,23 +271,7 @@ export function BranchesPanel({
           onToggle={() => toggle("remote")}
           count={remote.length}
         >
-          {remote.map((branch) => (
-            <div
-              className="branch-row remote"
-              key={branch.fullName}
-              role="button"
-              tabIndex={0}
-              onClick={() => onCheckout(branch.name)}
-              onKeyDown={(event) => event.key === "Enter" && onCheckout(branch.name)}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                onContextMenu(event.clientX, event.clientY, branchMenu(branch.name, false, true));
-              }}
-            >
-              <Cloud size={14} />
-              <span className="branch-name">{branch.name}</span>
-            </div>
-          ))}
+          {renderBranchNodes(remoteTree, 0, true)}
         </BranchSection>
         <BranchSection
           title="标签"
@@ -174,12 +282,30 @@ export function BranchesPanel({
         >
           {tags.map((tag) => (
             <div
-              className="branch-row"
+              className={`branch-row ${
+                focusedReference === tag.name ? "focused" : ""
+              } ${historyReference === tag.name ? "history-scope" : ""}`}
               key={tag.name}
+              role="button"
+              tabIndex={0}
+              title="单击选中，双击查看历史；右键进行 Git 操作"
+              onClick={() => setFocusedReference(tag.name)}
+              onDoubleClick={() => onSelectHistory(tag.name)}
+              onKeyDown={(event) =>
+                event.key === "Enter" && onSelectHistory(tag.name)
+              }
               onContextMenu={(event) => {
                 event.preventDefault();
+                setFocusedReference(tag.name);
                 onContextMenu(event.clientX, event.clientY, [
-                  { label: "检出标签", onSelect: () => onCheckout(tag.name) },
+                  {
+                    label: "查看标签历史",
+                    onSelect: () => onSelectHistory(tag.name),
+                  },
+                  {
+                    label: "检出标签",
+                    onSelect: () => onCheckout(tag.name),
+                  },
                   {
                     label: "删除标签",
                     danger: true,
@@ -210,7 +336,10 @@ export function BranchesPanel({
                   stash.reference.match(/\d+/)?.[0] ?? index,
                 );
                 onContextMenu(event.clientX, event.clientY, [
-                  { label: "恢复储藏", onSelect: () => onCheckout(`stash:${stashIndex}`) },
+                  {
+                    label: "恢复储藏",
+                    onSelect: () => onCheckout(`stash:${stashIndex}`),
+                  },
                   {
                     label: "删除储藏",
                     danger: true,
@@ -223,13 +352,23 @@ export function BranchesPanel({
               <span className="branch-name" title={stash.message}>
                 {stash.message.replace(/^WIP on [^:]+:\s*/, "")}
               </span>
-              <span className="branch-date">{formatRelativeTime(stash.date)}</span>
+              <span className="branch-date">
+                {formatRelativeTime(stash.date)}
+              </span>
             </div>
           ))}
         </BranchSection>
       </div>
+      <div className="branch-tree-hint">
+        双击分支只查看历史，不会切换工作区
+      </div>
     </div>
   );
+}
+
+function countLeaves(node: RefTreeNode<BranchInfo>): number {
+  if (node.type === "leaf") return 1;
+  return node.children.reduce((count, child) => count + countLeaves(child), 0);
 }
 
 function BranchSection({
@@ -241,11 +380,11 @@ function BranchSection({
   children,
 }: {
   title: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   count: number;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="branch-section">

@@ -23,8 +23,18 @@ export function cloneRepository(remote: string, parent: string, name?: string) {
   return command<RepositorySnapshot>("clone_repo", { remote, parent, name: name ?? null });
 }
 
-export function loadCommitLog(repoPath: string, limit = 1500, skip = 0) {
-  return command<CommitSummary[]>("load_commit_log", { repoPath, limit, skip });
+export function loadCommitLog(
+  repoPath: string,
+  reference: string | null,
+  limit = 1500,
+  skip = 0,
+) {
+  return command<CommitSummary[]>("load_commit_log", {
+    repoPath,
+    reference,
+    limit,
+    skip,
+  });
 }
 
 export function loadCommitDetails(repoPath: string, hash: string) {

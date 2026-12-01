@@ -2,8 +2,10 @@ import {
   ArrowLeft,
   Copy,
   FileCode2,
+  GitBranch,
   GitCommitHorizontal,
   History,
+  Cloud,
   UserRound,
 } from "lucide-react";
 import type { CommitDetails, DiffResult } from "../types";
@@ -21,6 +23,7 @@ type Props = {
   onBackToDetails: () => void;
   onShowFileHistory: (path: string) => void;
   onCopyHash: (hash: string) => void;
+  onSelectBranchHistory: (reference: string) => void;
   diffBackLabel?: string;
   diffMeta?: string;
 };
@@ -35,6 +38,7 @@ export function DetailsPanel({
   onBackToDetails,
   onShowFileHistory,
   onCopyHash,
+  onSelectBranchHistory,
   diffBackLabel = "返回提交",
   diffMeta,
 }: Props) {
@@ -117,6 +121,30 @@ export function DetailsPanel({
               <span className="ref-chip branch" key={reference}>{reference}</span>
             ))}
           </div>
+        <div className="containing-branches">
+          <div className="containing-branches-title">
+            <GitBranch size={13} />
+            存在于 {details.containingBranches.length} 个分支
+          </div>
+          <div className="containing-branch-list">
+            {details.containingBranches.map((branch) => (
+              <button
+                type="button"
+                key={branch.fullName}
+                className={`containing-branch ${branch.current ? "current" : ""}`}
+                title="查看此分支历史（不会切换当前分支）"
+                onClick={() => onSelectBranchHistory(branch.name)}
+              >
+                {branch.remote ? <Cloud size={11} /> : <GitBranch size={11} />}
+                <span>{branch.name}</span>
+                {branch.current && <small>当前</small>}
+              </button>
+            ))}
+            {details.containingBranches.length === 0 && (
+              <span className="muted">没有分支包含此提交</span>
+            )}
+          </div>
+        </div>
         </div>
         {body && body.trim() !== summary.subject && (
           <pre className="commit-body">{body.replace(summary.subject, "").trim()}</pre>

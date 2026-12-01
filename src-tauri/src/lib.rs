@@ -4,7 +4,7 @@ use std::path::Path;
 
 use git::actions::{execute_action, GitAction};
 use git::diff::{get_commit_diff, get_worktree_diff, DiffResult};
-use git::log::{get_commit_details, get_file_history, load_log, CommitDetails, CommitSummary};
+use git::log::{get_commit_details, get_file_history, load_log_for, CommitDetails, CommitSummary};
 use git::repository::{clone_repository, open_repository, RepositorySnapshot};
 
 #[tauri::command]
@@ -26,11 +26,13 @@ async fn clone_repo(
 #[tauri::command]
 async fn load_commit_log(
     repo_path: String,
+    reference: Option<String>,
     limit: Option<usize>,
     skip: Option<usize>,
 ) -> Result<Vec<CommitSummary>, String> {
-    load_log(
+    load_log_for(
         Path::new(&repo_path),
+        reference.as_deref(),
         limit.unwrap_or(1_000),
         skip.unwrap_or(0),
     )

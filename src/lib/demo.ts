@@ -38,6 +38,42 @@ const details: Record<string, CommitDetails> = Object.fromEntries(
               { status: "R", path: "src/lib/graph.ts", originalPath: "src/lib/layout.ts" },
             ]
           : [{ status: "M", path: "README.md", originalPath: null }],
+      containingBranches:
+        commit.hash.startsWith("67ad8cc")
+          ? [
+              {
+                name: "main",
+                fullName: "refs/heads/main",
+                current: true,
+                remote: false,
+              },
+              {
+                name: "feature/history",
+                fullName: "refs/heads/feature/history",
+                current: false,
+                remote: false,
+              },
+              {
+                name: "origin/main",
+                fullName: "refs/remotes/origin/main",
+                current: false,
+                remote: true,
+              },
+            ]
+          : [
+              {
+                name: "main",
+                fullName: "refs/heads/main",
+                current: true,
+                remote: false,
+              },
+              {
+                name: "origin/main",
+                fullName: "refs/remotes/origin/main",
+                current: false,
+                remote: true,
+              },
+            ],
     },
   ]),
 );
@@ -171,7 +207,9 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       value = snapshot;
       break;
     case "load_commit_log":
-      value = commits;
+      value = commitsForReference(
+        typeof args?.reference === "string" ? args.reference : null,
+      );
       break;
     case "load_commit_details":
       value = details[String(args?.hash)] ?? details[commits[0].hash];
@@ -195,6 +233,23 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       throw new Error(`未知演示命令：${command}`);
   }
   return value as T;
+}
+
+function commitsForReference(reference: string | null): CommitSummary[] {
+  if (!reference) return commits;
+  if (reference === "feature/history") {
+    return commits.filter((commit) =>
+      ["67ad8cc", "5f2419d", "f0d7221", "02ebc92"].includes(
+        commit.hash.slice(0, 7),
+      ),
+    );
+  }
+  if (reference === "release/1.0") {
+    return commits.filter((commit) =>
+      ["02ebc92"].includes(commit.hash.slice(0, 7)),
+    );
+  }
+  return commits;
 }
 
 function summary(

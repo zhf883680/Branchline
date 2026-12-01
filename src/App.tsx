@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Settings2,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -75,6 +76,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [initialLoading, setInitialLoading] = useState(false);
   const [leftTab, setLeftTab] = useState<"changes" | "branches">("changes");
+  const [historyReference, setHistoryReference] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [author, setAuthor] = useState("");
   const [dateFilter, setDateFilter] = useState<"all" | "week" | "month" | "year">("all");
@@ -131,10 +133,10 @@ export default function App() {
   }, []);
 
   const refreshRepository = useCallback(
-    async (root: string) => {
+    async (root: string, reference: string | null) => {
       const [nextSnapshot, nextCommits] = await Promise.all([
         api.openRepository(root),
-        api.loadCommitLog(root),
+        api.loadCommitLog(root, reference),
       ]);
       setSnapshot(nextSnapshot);
       setCommits(nextCommits);
@@ -152,7 +154,11 @@ export default function App() {
     async (nextSnapshot: RepositorySnapshot) => {
       setSnapshot(nextSnapshot);
       rememberRepo(nextSnapshot.root);
-      const nextCommits = await api.loadCommitLog(nextSnapshot.root);
+      setHistoryReference(nextSnapshot.currentBranch);
+      const nextCommits = await api.loadCommitLog(
+        nextSnapshot.root,
+        nextSnapshot.currentBranch,
+      );
       setCommits(nextCommits);
       setSelectedHash(nextCommits[0]?.hash ?? null);
       setSelectedFile(null);
@@ -213,11 +219,11 @@ export default function App() {
       const now = Date.now();
       if (now - lastRefresh < 1500 || busy) return;
       lastRefresh = now;
-      refreshRepository(repoRoot).catch(() => undefined);
+      refreshRepository(repoRoot, historyReference).catch(() => undefined);
     };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [busy, refreshRepository, repoRoot]);
+  }, [busy, historyReference, refreshRepository, repoRoot]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -293,7 +299,7 @@ export default function App() {
     if (!repoRoot) return;
     setBusy(true);
     try {
-      await refreshRepository(repoRoot);
+      await refreshRepository(repoRoot, historyReference);
       notify("仓库已刷新");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -302,12 +308,58 @@ export default function App() {
     }
   }
 
+  async function loadHistory(
+    reference: string | null,
+    root = repoRoot,
+  ): Promise<void> {
+    if (!root) return;
+    const nextCommits = await api.loadCommitLog(root, reference);
+    setHistoryReference(reference);
+    setCommits(nextCommits);
+    setSelectedHash(nextCommits[0]?.hash ?? null);
+    setSelectedFile(null);
+    setDiff(null);
+  }
+
+  async function selectHistory(reference: string) {
+    if (!repoRoot || reference === historyReference) return;
+    setBusy(true);
+    try {
+      await loadHistory(reference, repoRoot);
+    } catch (error) {
+      notify(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function showAllHistory() {
+    if (!repoRoot) return;
+    setBusy(true);
+    try {
+      await loadHistory(null, repoRoot);
+    } catch (error) {
+      notify(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkoutBranch(reference: string) {
+    if (!repoRoot) return;
+    const changed = await perform({ type: "checkout", reference });
+    if (!changed) return;
+    const nextSnapshot = await api.openRepository(repoRoot);
+    setSnapshot(nextSnapshot);
+    await loadHistory(nextSnapshot.currentBranch, repoRoot);
+  }
+
   async function perform(action: GitAction, success?: string): Promise<boolean> {
     if (!repoRoot) return false;
     setBusy(true);
     try {
       const message = await api.runGitAction(repoRoot, action);
-      await refreshRepository(repoRoot);
+      await refreshRepository(repoRoot, historyReference);
       notify(success ?? message);
       return true;
     } catch (error) {
@@ -328,14 +380,14 @@ export default function App() {
           await pushCurrentBranchAction();
           notify("提交并推送成功");
         } catch (pushError) {
-          await refreshRepository(repoRoot);
+          await refreshRepository(repoRoot, historyReference);
           notify(`提交成功，但推送失败：${errorMessage(pushError)}`, "error");
           return;
         }
       } else {
         notify(amend ? "提交已修补" : "提交成功");
       }
-      await refreshRepository(repoRoot);
+      await refreshRepository(repoRoot, historyReference);
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -366,7 +418,7 @@ export default function App() {
     setBusy(true);
     try {
       await pushCurrentBranchAction();
-      await refreshRepository(snapshot!.root);
+      await refreshRepository(snapshot!.root, historyReference);
       notify("推送完成");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -390,10 +442,17 @@ export default function App() {
       title: "新建分支",
       fields: [{ key: "name", label: "分支名称", placeholder: "feature/my-change" }],
       confirmText: "创建并检出",
-      onConfirm: async (values) =>
-        values.name.trim()
-          ? perform({ type: "createBranch", name: values.name.trim(), checkout: true })
-          : false,
+      onConfirm: async (values) => {
+        const name = values.name.trim();
+        if (!name) return false;
+        const created = await perform({
+          type: "createBranch",
+          name,
+          checkout: true,
+        });
+        if (created) await loadHistory(name);
+        return created;
+      },
     });
   }
 
@@ -490,7 +549,7 @@ export default function App() {
         true,
       );
     } else {
-      void perform({ type: "checkout", reference });
+      void checkoutBranch(reference);
     }
   }
 
@@ -792,6 +851,8 @@ export default function App() {
           ) : (
             <BranchesPanel
               snapshot={snapshot}
+              historyReference={historyReference}
+              onSelectHistory={selectHistory}
               onCheckout={handleBranchReference}
               onCreateBranch={promptCreateBranch}
               onCreateTag={promptCreateTag}
@@ -806,7 +867,14 @@ export default function App() {
             <div>
               <History size={17} />
               <strong>提交历史</strong>
-              <span className="head-chip">{snapshot.currentBranch ?? shortHash(snapshot.head ?? "")}</span>
+              <span className="head-chip" title="当前提交历史范围">
+                {historyReference ?? "全部分支"}
+              </span>
+              {historyReference && (
+                <IconButton label="查看全部分支历史" onClick={showAllHistory} disabled={busy}>
+                  <X size={13} />
+                </IconButton>
+              )}
             </div>
             <div className="log-heading-actions">
               {(snapshot.ahead > 0 || snapshot.behind > 0) && (
@@ -870,6 +938,7 @@ export default function App() {
             onBackToDetails={closeDiff}
             onShowFileHistory={showFileHistory}
             onCopyHash={copyText}
+            onSelectBranchHistory={selectHistory}
           />
         </aside>
       </div>
