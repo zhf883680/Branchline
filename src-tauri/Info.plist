@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>枝序 Git 需要访问局域网中的 Git 服务器，以抓取、拉取和推送仓库。</string>
+  <string>Branchline 需要访问局域网中的 Git 服务器，以抓取、拉取和推送仓库。</string>
 </dict>
 </plist>

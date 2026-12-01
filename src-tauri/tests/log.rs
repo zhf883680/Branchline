@@ -145,3 +145,14 @@ fn shows_commit_and_worktree_diffs() {
     assert!(commit_diff.text.contains("主分支修改"));
     assert!(worktree_diff.text.contains("工作区修改"));
 }
+
+#[test]
+fn shows_an_untracked_file_as_a_worktree_diff() {
+    let (temp, _) = setup();
+    fs::write(temp.path().join("untracked.txt"), "未跟踪内容\n").unwrap();
+
+    let diff = get_worktree_diff(temp.path(), "untracked.txt", false).expect("untracked diff");
+
+    assert!(!diff.binary);
+    assert!(diff.text.contains("+未跟踪内容"));
+}

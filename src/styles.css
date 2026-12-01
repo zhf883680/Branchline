@@ -1,6 +1,7 @@
 :root {
   color-scheme: dark;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+  font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI",
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Helvetica Neue", sans-serif;
   font-size: 13px;
   color: #dedfe3;
@@ -127,22 +128,15 @@ button:focus-visible,
   background: linear-gradient(180deg, #202126 0%, #1d1e22 100%);
 }
 
+.platform-windows .titlebar {
+  padding-left: 12px;
+}
+
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-right: 4px;
-}
-
-.brand-mark {
-  width: 29px;
-  height: 29px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  color: white;
-  background: linear-gradient(145deg, #3d6bd8, #284bb1);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
 }
 
 .brand-name {

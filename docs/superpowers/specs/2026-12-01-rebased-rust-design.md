@@ -1,4 +1,4 @@
-# 枝序 Git macOS Design
+# Branchline macOS Design
 
 ## Objective
 

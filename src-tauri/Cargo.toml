@@ -1,10 +1,13 @@
 [package]
 name = "rebased-rust"
 version = "0.1.0"
-description = "枝序 Git：a macOS Git client built with Rust"
+description = "Branchline: a Git desktop client built with Rust"
 authors = ["Rebased Rust contributors"]
 edition = "2021"
 rust-version = "1.77.2"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
 
 [lib]
 name = "rebased_rust"

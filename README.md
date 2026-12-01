@@ -1,56 +1,116 @@
-# 枝序 Git
+<div align="center">
+  <img src="src-tauri/icons/icon.png" width="92" alt="Branchline logo" />
+  <h1>Branchline</h1>
+  <p><strong>A lightweight, Chinese-first Git desktop client built with Rust and Tauri.</strong></p>
+  <p>
+    <a href="README.md">English</a> ·
+    <a href="README.zh-CN.md">简体中文</a>
+  </p>
+  <p>
+    <img alt="macOS 11+" src="https://img.shields.io/badge/macOS-11%2B-222?logo=apple&logoColor=white" />
+    <img alt="Windows 10+" src="https://img.shields.io/badge/Windows-10%2B-0078d4?logo=windows&logoColor=white" />
+    <img alt="Rust" src="https://img.shields.io/badge/Rust-1.77%2B-b7410e?logo=rust&logoColor=white" />
+    <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white" />
+    <img alt="React" src="https://img.shields.io/badge/React-18-149eca?logo=react&logoColor=white" />
+  </p>
+</div>
 
-一个只面向 macOS 的中文 Git 桌面客户端。界面参考 [Rebased](https://github.com/DetachHead/rebased) 的三栏工作区，但不包含 IntelliJ 平台、Java 运行时、项目索引、语言服务和与 Git 无关的 IDE 功能。
+Branchline is a focused Git client for Windows and macOS. It keeps the three-pane workflow familiar to users of Rebased and JetBrains Git tools, while removing the IntelliJ platform, Java runtime, project indexing, language services, and other IDE overhead.
 
-当前版本专注于把常用 Git 工作流做完整、做快，并使用系统自带的 `git` 保证仓库兼容性。
+The backend is written in Rust and delegates repository operations to the system `git` executable. This preserves existing Git configuration, credential helpers, SSH setup, hooks, and repository compatibility.
 
-## 已实现
+![Branchline overview](docs/screenshots/overview.png)
 
-- 打开、克隆和切换本地仓库，记住最近打开的仓库
-- 中文提交图，支持并行分支和合并关系
-- 双击分支或标签只切换历史查看范围，不修改当前分支和工作区
-- 本地与远端分支按 `/` 显示为可折叠文件夹层级
-- 分支右键支持检出、删除本地/远端分支和复制分支名
-- 按提交说明、哈希、作者和时间范围筛选
-- 提交列表显示具体日期时间，不再换行显示相对时间
-- 查看提交详情、父提交、引用、作者、时间、完整提交说明和包含该提交的所有分支
-- 双击变更文件打开可关闭的新标签页，左右对比旧版本与新版本
-- 在搜索条件栏选择仓库文件，直接切换为该文件的提交历史
-- 提交图在并行分支很多时自动压缩泳道宽度，避免正文被挤到远处
-- 工作区已暂存、未暂存、未跟踪和冲突文件
-- 暂存、取消暂存、丢弃修改和解决冲突
-- 提交、修补提交、提交并推送
-- 检出本地/远端分支、创建、重命名和删除分支
-- 创建与删除标签
-- 抓取、拉取和推送，首次推送自动设置 upstream
-- 合并、变基、拣选、回退和软/混合/硬重置
-- 创建、恢复和删除 stash
-- 查看文件历史
-- 合并、变基、拣选或回退冲突时中止/继续操作
-- 命令行或环境变量直接指定初始仓库
-- 按仓库缓存搜索词、作者、时间范围、历史分支、历史文件、选中提交和选中文件
+## Why Branchline
 
-## 技术栈
+- **Focused on Git** — commit history, branches, diffs, and common Git operations without an embedded IDE.
+- **Native Git behavior** — uses the Git installation and configuration you already trust.
+- **Small footprint** — no JVM, global file index, or language server processes.
+- **Safe command boundary** — the UI invokes typed Rust commands; it cannot execute arbitrary shell commands.
+- **Chinese-first interface** — Git terminology and workflows are presented in clear Chinese, with the Branchline product name kept in English.
+- **Zero project configuration** — no `.idea` directory or project-specific metadata is generated.
 
-| 层 | 实现 |
+## Features
+
+### Repository and history
+
+- Open, clone, and switch between repositories with recent-project history.
+- Visualize linear, parallel, and merged commits in a compact commit graph.
+- Search commits by message or hash and filter by author and date range.
+- View commit metadata, authors, parents, changed files, and full commit messages.
+- See every local and remote branch that contains the selected commit.
+- Double-click a branch to change only the visible history scope without touching the worktree.
+
+### Branches and references
+
+- Render local and remote branches as collapsible folder trees using `/` hierarchy.
+- Create, rename, check out, and delete local branches.
+- Delete remote branches with explicit confirmation.
+- Create and delete tags.
+- Create, restore, and drop stashes.
+
+### Changes and diffs
+
+- Review staged, unstaged, untracked, and conflicted files.
+- Stage, unstage, discard, and resolve conflicts.
+- Double-click a changed file to open a closable side-by-side diff tab.
+- Select a repository file from the search filters to view its commit history.
+- Inspect exact commit timestamps and commit graph relationships.
+
+### Git operations
+
+- Commit, amend commits, and commit with push.
+- Fetch, pull, and push, including initial upstream setup.
+- Merge, rebase, cherry-pick, revert, and reset.
+- Continue or abort merge, rebase, cherry-pick, and revert operations.
+- Reuse existing SSH keys, credential helpers, hooks, and Git configuration.
+
+## File history
+
+Choose a file directly from the search bar to replace the commit list with that file's history. The selected file and active filters are restored per repository after restarting Branchline.
+
+![Branchline file history](docs/screenshots/file-history.png)
+
+## Side-by-side diff
+
+Open changed files in dedicated tabs and compare the old and new versions side by side. Tabs can remain open while switching between commit history and other files.
+
+![Branchline side-by-side diff](docs/screenshots/side-by-side-diff.png)
+
+## Architecture
+
+| Layer | Implementation |
 |---|---|
-| 桌面壳 | Tauri 2 / macOS WKWebView |
-| 后端 | Rust |
-| 前端 | React + TypeScript + Vite |
-| Git | 系统 `git` CLI，参数直接传递，不经过 shell |
-| 配置 | 零配置，不使用 `.idea` 或项目级缓存目录 |
+| Desktop shell | Tauri 2 / Windows WebView2 / macOS WKWebView |
+| Backend | Rust |
+| Frontend | React + TypeScript + Vite |
+| Git engine | System `git` CLI |
+| State | Per-repository local view cache |
 
-后端只暴露类型化 Git 命令，不提供任意 shell 执行接口。所有本地和远端操作都复用用户已有 Git 配置、凭据助手、SSH 配置和 hooks。
+The Rust backend returns typed repository snapshots and accepts typed Git actions. Git output is parsed from stable machine-readable formats such as porcelain v2 and NUL-delimited output.
 
-## 开发
+## Requirements
 
-要求：
+macOS:
 
-- macOS 11 或更高版本
-- Rust 1.77.2 或更高版本
-- Node.js 20 或更高版本
+- macOS 11 or later
+- A working system `git` installation
+- Rust 1.77.2 or later
+- Node.js 20 or later
 - Xcode Command Line Tools
-- 系统 `git`
+
+Windows:
+
+- Windows 10 or later
+- Git for Windows
+- Rust 1.77.2 or later
+- Node.js 20 or later
+- Microsoft C++ Build Tools with the "Desktop development with C++" workload
+- WebView2 Runtime (normally included with Windows 10 and 11)
+
+Branchline uses `git.exe` from `PATH` and falls back to the default Git for Windows installation directory. Set `REBASED_RUST_GIT` to the full path of `git.exe` if Git is installed elsewhere.
+
+## Development
 
 ```bash
 npm install
@@ -59,44 +119,61 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri dev
 ```
 
-不启动 Tauri、仅查看界面时可以运行浏览器预览：
+To preview the interface in a browser with demo data:
 
 ```bash
 npm run dev
 ```
 
-浏览器预览使用内置演示数据，不会修改任何 Git 仓库。
+The browser preview never modifies a real Git repository.
 
-## 构建
+## Build
 
 ```bash
 npm run tauri build
 ```
 
-产物：
+macOS artifacts:
 
-- `src-tauri/target/release/bundle/macos/枝序 Git.app`
-- `src-tauri/target/release/bundle/dmg/枝序 Git_0.1.0_aarch64.dmg`
+- `src-tauri/target/release/bundle/macos/Branchline.app`
+- `src-tauri/target/release/bundle/dmg/Branchline_0.1.0_aarch64.dmg`
 
-## 直接打开指定仓库
+Windows artifacts:
+
+- `src-tauri/target/release/bundle/nsis/Branchline_0.1.0_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/Branchline_0.1.0_x64_en-US.msi`
+
+## Open a repository from the terminal
 
 ```bash
 REBASED_RUST_REPO=/path/to/repository \
-  "src-tauri/target/release/bundle/macos/枝序 Git.app/Contents/MacOS/rebased-rust"
+  "src-tauri/target/release/bundle/macos/Branchline.app/Contents/MacOS/rebased-rust"
 ```
 
-应用也会尝试读取启动参数中的第一个目录。
+Branchline also tries to open the first directory passed in the launch arguments.
 
-## 当前边界
+PowerShell:
 
-这个版本覆盖日常单人/团队 Git 工作流，但还不是 Rebased 全部能力的逐项移植。交互式历史编辑、子模块专用面板、Git LFS 管理、worktree 管理和逐 hunk 暂存目前没有独立界面；对应的仓库仍可由系统 Git 正常打开，基础提交历史与工作区操作不受影响。
+```powershell
+$env:REBASED_RUST_REPO = "C:\path\to\repository"
+& "src-tauri\target\release\rebased-rust.exe"
+```
 
-## 目录
+## Project structure
 
 ```text
-src/                  React 中文界面
-src/lib/demo.ts       浏览器开发预览数据
-src-tauri/src/git/    Rust Git 服务
-src-tauri/tests/      真实临时 Git 仓库集成测试
-src-tauri/            Tauri 配置与 macOS 打包
+src/                  React and TypeScript user interface
+src/lib/              Graph layout, diff parsing, formatting, and view cache
+src-tauri/src/git/    Rust Git service and command boundary
+src-tauri/tests/      Integration tests using real temporary Git repositories
+src-tauri/            Tauri configuration and Windows/macOS packaging
+docs/screenshots/     README screenshots
 ```
+
+## Current scope
+
+Branchline targets Windows and macOS. Interactive history editing, a dedicated submodule panel, Git LFS management, worktree management, and hunk-level staging do not yet have dedicated interfaces. Repositories using those features can still be opened and used through the supported commit, branch, and worktree operations.
+
+## Acknowledgements
+
+The workflow and layout are inspired by [Rebased](https://github.com/DetachHead/rebased), the open-source standalone Git client based on the IntelliJ platform. Branchline is an independent Rust/Tauri implementation.

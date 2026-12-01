@@ -108,5 +108,5 @@ export function FilePicker({ files, selectedFile, onSelect }: Props) {
 }
 
 function basename(path: string): string {
-  return path.split("/").at(-1) ?? path;
+  return path.split(/[\\/]/).at(-1) ?? path;
 }

@@ -13,7 +13,6 @@ import {
   LoaderCircle,
   MoreHorizontal,
   RefreshCw,
-  Settings2,
   Sparkles,
   X,
 } from "lucide-react";
@@ -839,8 +838,8 @@ export default function App() {
           <div className="welcome-logo">
             <GitFork size={44} strokeWidth={1.8} />
           </div>
-          <h1>枝序 <span>Git</span></h1>
-          <p>专注 Git 的 macOS 桌面客户端</p>
+          <h1>Branch<span>line</span></h1>
+          <p>轻量、专注 Git 工作流的桌面客户端</p>
           <div className="welcome-actions">
             <button type="button" className="button primary large" onClick={pickRepository}>
               <FolderGit2 size={18} />
@@ -889,8 +888,7 @@ export default function App() {
     <div className="app-shell">
       <header className="titlebar" data-tauri-drag-region>
         <div className="brand" data-tauri-drag-region>
-          <span className="brand-mark"><GitFork size={18} /></span>
-          <span className="brand-name">枝序 Git</span>
+          <span className="brand-name">Branchline</span>
         </div>
         <button type="button" className="repo-switcher" onClick={openRepositoryMenu}>
           <FolderGit2 size={15} />
@@ -916,9 +914,6 @@ export default function App() {
           <span className="top-divider" />
           <IconButton label="刷新" onClick={refresh} disabled={busy}>
             <RefreshCw size={16} className={busy ? "spin" : ""} />
-          </IconButton>
-          <IconButton label="设置" onClick={() => notify("当前版本坚持零配置，不提供多余设置。")}>
-            <Settings2 size={16} />
           </IconButton>
         </div>
       </header>
@@ -1171,7 +1166,7 @@ function loadRecents(): string[] {
 }
 
 function basename(path: string): string {
-  return path.split("/").filter(Boolean).at(-1) ?? path;
+  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
 function errorMessage(error: unknown): string {

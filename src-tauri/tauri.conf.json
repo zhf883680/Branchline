@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "枝序 Git",
+  "productName": "Branchline",
   "version": "0.1.0",
   "identifier": "dev.zhixu.git",
   "build": {
@@ -12,12 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "枝序 Git",
+        "title": "Branchline",
         "width": 1440,
         "height": 900,
         "minWidth": 1080,
         "minHeight": 680,
         "center": true,
+        "theme": "Dark",
         "acceptFirstMouse": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true
@@ -29,15 +30,16 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": "all",
     "category": "DeveloperTool",
-    "shortDescription": "枝序 Git：简洁的 Git 桌面客户端",
-    "longDescription": "枝序 Git 是基于 Rust 与系统 Git 的 macOS Git 客户端，界面汉化，专注于 Git 工作流。",
+    "shortDescription": "Branchline：简洁的 Git 桌面客户端",
+    "longDescription": "Branchline 是基于 Rust 与系统 Git 的 Windows 与 macOS 桌面客户端，界面汉化，专注于 Git 工作流。",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns"
+      "icons/icon.icns",
+      "icons/icon.ico"
     ],
     "macOS": {
       "minimumSystemVersion": "11.0",

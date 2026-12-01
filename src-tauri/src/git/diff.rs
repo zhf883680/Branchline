@@ -5,6 +5,10 @@ use serde::Serialize;
 use super::command::{validate_revision, GitError, GitResult};
 
 const MAX_DIFF_BYTES: usize = 2_000_000;
+#[cfg(windows)]
+const NULL_DEVICE: &str = "NUL";
+#[cfg(not(windows))]
+const NULL_DEVICE: &str = "/dev/null";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,7 +62,7 @@ pub fn get_worktree_diff(repo: &Path, path: &str, staged: bool) -> GitResult<Dif
                     "--no-ext-diff",
                     "--unified=3",
                     "--",
-                    "/dev/null",
+                    NULL_DEVICE,
                     path,
                 ],
             )?;

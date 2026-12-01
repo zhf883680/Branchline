@@ -1,7 +1,13 @@
+use std::env;
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::sync::OnceLock;
 
 use thiserror::Error;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, Error)]
 pub enum GitError {
@@ -21,18 +27,76 @@ pub struct GitOutput {
     pub stderr: String,
 }
 
-fn execute(repo: &Path, args: &[&str]) -> GitResult<Output> {
-    Command::new("git")
+pub(crate) fn command(repo: &Path) -> Command {
+    let mut command = Command::new(git_executable());
+    command
         .arg("-C")
         .arg(repo)
-        .args(args)
         .env("LC_ALL", "C")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_PAGER", "cat")
         .env("GIT_EDITOR", "true")
-        .env("GIT_SEQUENCE_EDITOR", "true")
+        .env("GIT_SEQUENCE_EDITOR", "true");
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    command
+}
+
+fn execute(repo: &Path, args: &[&str]) -> GitResult<Output> {
+    command(repo)
+        .args(args)
         .output()
         .map_err(|error| GitError::Io(error.to_string()))
+}
+
+fn git_executable() -> OsString {
+    static GIT_EXECUTABLE: OnceLock<OsString> = OnceLock::new();
+
+    GIT_EXECUTABLE
+        .get_or_init(|| {
+            if let Some(configured) = env::var_os("REBASED_RUST_GIT") {
+                if !configured.is_empty() {
+                    return configured;
+                }
+            }
+
+            #[cfg(windows)]
+            if let Some(git) = find_windows_git() {
+                return git;
+            }
+
+            OsString::from("git")
+        })
+        .clone()
+}
+
+#[cfg(windows)]
+fn find_windows_git() -> Option<OsString> {
+    if let Some(path) = env::var_os("PATH") {
+        for directory in env::split_paths(&path) {
+            let candidate = directory.join("git.exe");
+            if candidate.is_file() {
+                return Some(candidate.into_os_string());
+            }
+        }
+    }
+
+    ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"]
+        .into_iter()
+        .filter_map(env::var_os)
+        .map(|directory| {
+            Path::new(&directory)
+                .join("Git")
+                .join("cmd")
+                .join("git.exe")
+        })
+        .find(|candidate| candidate.is_file())
+        .map(Into::into)
 }
 
 pub fn run(repo: &Path, args: &[&str]) -> GitResult<GitOutput> {

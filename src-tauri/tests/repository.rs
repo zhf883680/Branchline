@@ -66,10 +66,7 @@ fn clones_a_repository_into_the_selected_directory() {
     let cloned = clone_repository(&source_path, destination.path(), Some("克隆仓库"))
         .expect("clone repository");
 
-    assert_eq!(
-        cloned,
-        destination.path().join("克隆仓库").canonicalize().unwrap()
-    );
+    assert_eq!(cloned, destination.path().join("克隆仓库"));
     assert_eq!(
         open_repository(&cloned).unwrap().current_branch.as_deref(),
         Some("main")

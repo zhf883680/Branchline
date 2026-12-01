@@ -1,5 +1,4 @@
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 use serde::Serialize;
 
@@ -75,11 +74,13 @@ pub struct StatusEntry {
 }
 
 pub fn open_repository(path: &Path) -> GitResult<RepositorySnapshot> {
-    let canonical = path
-        .canonicalize()
+    let metadata = std::fs::metadata(path)
         .map_err(|error| GitError::Invalid(format!("无法访问仓库目录：{error}")))?;
+    if !metadata.is_dir() {
+        return Err(GitError::Invalid("所选目录不是 Git 仓库".into()));
+    }
 
-    let root_text = super::command::run(&canonical, &["rev-parse", "--show-toplevel"])?;
+    let root_text = super::command::run(path, &["rev-parse", "--show-toplevel"])?;
     let root = PathBuf::from(root_text.stdout.trim());
     if !root.is_dir() {
         return Err(GitError::Invalid("所选目录不是 Git 仓库".into()));
@@ -386,10 +387,9 @@ pub fn clone_repository(remote: &str, parent: &Path, name: Option<&str>) -> GitR
     if remote.is_empty() || remote.starts_with('-') {
         return Err(GitError::Invalid("仓库地址不能为空或以 - 开头".into()));
     }
-    let parent = parent
-        .canonicalize()
+    let metadata = std::fs::metadata(parent)
         .map_err(|error| GitError::Invalid(format!("无法访问目标目录：{error}")))?;
-    if !parent.is_dir() {
+    if !metadata.is_dir() {
         return Err(GitError::Invalid("克隆目标必须是目录".into()));
     }
 
@@ -407,12 +407,8 @@ pub fn clone_repository(remote: &str, parent: &Path, name: Option<&str>) -> GitR
         return Err(GitError::Invalid("仓库目录名无效".into()));
     }
 
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(&parent)
+    let output = super::command::command(parent)
         .args(["clone", "--", remote, &name])
-        .env("LC_ALL", "C")
-        .env("GIT_TERMINAL_PROMPT", "0")
         .output()
         .map_err(|error| GitError::Io(error.to_string()))?;
     if !output.status.success() {
@@ -449,9 +445,9 @@ pub fn list_repository_files(root: &Path) -> GitResult<Vec<String>> {
 }
 
 fn repository_name_from_remote(remote: &str) -> String {
-    let trimmed = remote.trim_end_matches('/');
+    let trimmed = remote.trim_end_matches(['/', '\\']);
     let last = trimmed
-        .rsplit(['/', ':'])
+        .rsplit(['/', ':', '\\'])
         .next()
         .unwrap_or("repository")
         .trim_end_matches(".git");
@@ -470,4 +466,25 @@ pub fn create_branch(root: &Path, name: &str, checkout: bool) -> GitResult<()> {
         super::command::run(root, &["branch", name])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::repository_name_from_remote;
+
+    #[test]
+    fn derives_repository_names_from_windows_and_network_paths() {
+        assert_eq!(
+            repository_name_from_remote(r"C:\work\example.git"),
+            "example"
+        );
+        assert_eq!(
+            repository_name_from_remote(r"\\server\share\example.git"),
+            "example"
+        );
+        assert_eq!(
+            repository_name_from_remote(r"C:\work\example.git\"),
+            "example"
+        );
+    }
 }
