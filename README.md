@@ -110,6 +110,13 @@ Windows:
 
 Branchline uses `git.exe` from `PATH` and falls back to the default Git for Windows installation directory. Set `REBASED_RUST_GIT` to the full path of `git.exe` if Git is installed elsewhere.
 
+## Download
+
+Download the latest build from [GitHub Releases](https://github.com/zhf883680/Branchline/releases/latest).
+
+- **Windows x64** — one portable `Branchline.exe`; no additional DLLs are required.
+- **macOS Apple Silicon** — install from the DMG.
+
 ## Development
 
 ```bash

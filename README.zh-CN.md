@@ -110,6 +110,13 @@ Windows：
 
 Branchline 优先使用 `PATH` 中的 `git.exe`，并会自动查找 Git for Windows 的默认安装目录。如果 Git 位于其他位置，可把 `REBASED_RUST_GIT` 设置为 `git.exe` 的完整路径。
 
+## 下载
+
+从 [GitHub Releases](https://github.com/zhf883680/Branchline/releases/latest) 下载最新版本。
+
+- **Windows x64** — 只有一个可携式 `Branchline.exe`，不需要额外 DLL。
+- **macOS Apple Silicon** — 通过 DMG 安装。
+
 ## 开发
 
 ```bash
