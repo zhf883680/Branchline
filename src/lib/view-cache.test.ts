@@ -20,6 +20,7 @@ describe("repository view cache", () => {
         dateFilter: "month",
         selectedHash: "abc",
         selectedFile: "src/login.ts",
+        historyFile: "src/auth.ts",
         historyReference: "feature/login",
       },
       storage,
@@ -32,6 +33,7 @@ describe("repository view cache", () => {
         dateFilter: "all",
         selectedHash: null,
         selectedFile: null,
+        historyFile: null,
         historyReference: "main",
       },
       storage,
@@ -41,11 +43,13 @@ describe("repository view cache", () => {
       query: "登录",
       author: "周峰",
       selectedFile: "src/login.ts",
+      historyFile: "src/auth.ts",
       historyReference: "feature/login",
     });
     expect(loadViewCache("/repo/b", storage)).toMatchObject({
       query: "支付",
       selectedFile: null,
+      historyFile: null,
       historyReference: "main",
     });
   });

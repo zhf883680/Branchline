@@ -1,8 +1,7 @@
 import type { GraphLayout } from "../lib/graph";
+import { getGraphMetrics } from "../lib/graph";
 
 const ROW_HEIGHT = 38;
-const LANE_WIDTH = 15;
-const LEFT_PADDING = 12;
 const COLORS = ["#ffb84d", "#66d9c8", "#7aa7ff", "#d691ff", "#ff7f96", "#9be564"];
 
 type Props = {
@@ -13,7 +12,7 @@ type Props = {
 export function CommitGraph({ layout, visibleHashes }: Props) {
   const visibleRows = layout.rows.filter((row) => visibleHashes.has(row.hash));
   const rowPosition = new Map(visibleRows.map((row, index) => [row.hash, index]));
-  const width = Math.max(38, LEFT_PADDING * 2 + layout.laneCount * LANE_WIDTH);
+  const { width, laneSpacing, leftPadding } = getGraphMetrics(layout.laneCount);
   const height = Math.max(ROW_HEIGHT, visibleRows.length * ROW_HEIGHT);
 
   return (
@@ -30,9 +29,9 @@ export function CommitGraph({ layout, visibleHashes }: Props) {
         return row.parents.flatMap((parent) => {
           const parentIndex = rowPosition.get(parent.hash);
           if (parentIndex === undefined) return [];
-          const x1 = LEFT_PADDING + row.lane * LANE_WIDTH;
+          const x1 = leftPadding + row.lane * laneSpacing;
           const y1 = rowIndex * ROW_HEIGHT + ROW_HEIGHT / 2;
-          const x2 = LEFT_PADDING + parent.lane * LANE_WIDTH;
+          const x2 = leftPadding + parent.lane * laneSpacing;
           const y2 = parentIndex * ROW_HEIGHT + ROW_HEIGHT / 2;
           const middle = Math.max(12, (y2 - y1) / 2);
           return [
@@ -49,7 +48,7 @@ export function CommitGraph({ layout, visibleHashes }: Props) {
       })}
       {visibleRows.map((row) => {
         const rowIndex = rowPosition.get(row.hash) ?? 0;
-        const x = LEFT_PADDING + row.lane * LANE_WIDTH;
+        const x = leftPadding + row.lane * laneSpacing;
         const y = rowIndex * ROW_HEIGHT + ROW_HEIGHT / 2;
         return (
           <g key={row.hash}>

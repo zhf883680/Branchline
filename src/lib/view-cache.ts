@@ -6,6 +6,7 @@ export type RepositoryViewCache = {
   dateFilter: DateFilter;
   selectedHash: string | null;
   selectedFile: string | null;
+  historyFile: string | null;
   historyReference: string | null;
 };
 
@@ -28,6 +29,9 @@ export function loadViewCache(
     }
     if (typeof value.selectedFile === "string" || value.selectedFile === null) {
       result.selectedFile = value.selectedFile;
+    }
+    if (typeof value.historyFile === "string" || value.historyFile === null) {
+      result.historyFile = value.historyFile;
     }
     if (
       typeof value.historyReference === "string" ||

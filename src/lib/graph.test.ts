@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { layoutCommitGraph, type GraphCommit } from "./graph";
+import {
+  getGraphMetrics,
+  layoutCommitGraph,
+  type GraphCommit,
+} from "./graph";
 
 function commit(
   hash: string,
@@ -44,5 +48,16 @@ describe("layoutCommitGraph", () => {
       { hash: "main", lane: 0 },
       { hash: "feature", lane: 1 },
     ]);
+  });
+});
+
+describe("getGraphMetrics", () => {
+  it("caps graph width when a repository has many active lanes", () => {
+    const normal = getGraphMetrics(4);
+    const crowded = getGraphMetrics(80);
+
+    expect(normal.width).toBeLessThan(crowded.width);
+    expect(crowded.width).toBeLessThanOrEqual(180);
+    expect(crowded.laneSpacing).toBeLessThan(normal.laneSpacing);
   });
 });

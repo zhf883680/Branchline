@@ -2,6 +2,7 @@ import { ArrowDownUp, CalendarDays, Search, UserRound } from "lucide-react";
 import type { CommitSummary } from "../types";
 import type { GraphLayout } from "../lib/graph";
 import { CommitGraph } from "./CommitGraph";
+import { FilePicker } from "./FilePicker";
 import {
   formatCommitDateTime,
   formatRelativeTime,
@@ -15,9 +16,12 @@ type Props = {
   query: string;
   author: string;
   dateFilter: "all" | "week" | "month" | "year";
+  repositoryFiles: string[];
+  historyFile: string | null;
   onQueryChange: (value: string) => void;
   onAuthorChange: (value: string) => void;
   onDateFilterChange: (value: "all" | "week" | "month" | "year") => void;
+  onSelectHistoryFile: (path: string | null) => void;
   onSelect: (hash: string) => void;
   onCommitMenu: (event: React.MouseEvent, commit: CommitSummary) => void;
 };
@@ -29,9 +33,12 @@ export function LogView({
   query,
   author,
   dateFilter,
+  repositoryFiles,
+  historyFile,
   onQueryChange,
   onAuthorChange,
   onDateFilterChange,
+  onSelectHistoryFile,
   onSelect,
   onCommitMenu,
 }: Props) {
@@ -49,6 +56,11 @@ export function LogView({
           />
           <kbd>⌘F</kbd>
         </label>
+        <FilePicker
+          files={repositoryFiles}
+          selectedFile={historyFile}
+          onSelect={onSelectHistoryFile}
+        />
         <label className="filter-control">
           <UserRound size={14} />
           <input

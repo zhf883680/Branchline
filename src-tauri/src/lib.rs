@@ -4,8 +4,12 @@ use std::path::Path;
 
 use git::actions::{execute_action, GitAction};
 use git::diff::{get_commit_diff, get_worktree_diff, DiffResult};
-use git::log::{get_commit_details, get_file_history, load_log_for, CommitDetails, CommitSummary};
-use git::repository::{clone_repository, open_repository, RepositorySnapshot};
+use git::log::{
+    get_commit_details, get_file_history_for, load_log_for, CommitDetails, CommitSummary,
+};
+use git::repository::{
+    clone_repository, list_repository_files, open_repository, RepositorySnapshot,
+};
 
 #[tauri::command]
 async fn open_repo(path: String) -> Result<RepositorySnapshot, String> {
@@ -67,10 +71,21 @@ async fn load_worktree_diff(
 async fn load_file_history(
     repo_path: String,
     path: String,
+    reference: Option<String>,
     limit: Option<usize>,
 ) -> Result<Vec<CommitSummary>, String> {
-    get_file_history(Path::new(&repo_path), &path, limit.unwrap_or(200))
-        .map_err(|error| error.to_string())
+    get_file_history_for(
+        Path::new(&repo_path),
+        &path,
+        reference.as_deref(),
+        limit.unwrap_or(200),
+    )
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn list_repo_files(repo_path: String) -> Result<Vec<String>, String> {
+    list_repository_files(Path::new(&repo_path)).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -102,6 +117,7 @@ pub fn run() {
             load_commit_diff,
             load_worktree_diff,
             load_file_history,
+            list_repo_files,
             run_git_action,
             startup_repository
         ])

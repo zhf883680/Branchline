@@ -3,7 +3,6 @@ import {
   FileCode2,
   GitBranch,
   GitCommitHorizontal,
-  History,
   Cloud,
   UserRound,
 } from "lucide-react";
@@ -16,7 +15,6 @@ type Props = {
   selectedFile: string | null;
   onSelectFile: (path: string) => void;
   onOpenFile: (path: string) => void;
-  onShowFileHistory: (path: string) => void;
   onCopyHash: (hash: string) => void;
   onSelectBranchHistory: (reference: string) => void;
 };
@@ -26,7 +24,6 @@ export function DetailsPanel({
   selectedFile,
   onSelectFile,
   onOpenFile,
-  onShowFileHistory,
   onCopyHash,
   onSelectBranchHistory,
 }: Props) {
@@ -66,10 +63,6 @@ export function DetailsPanel({
               onKeyDown={(event) => {
                 if (event.key === "Enter") onOpenFile(file.path);
               }}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                onShowFileHistory(file.path);
-              }}
               title="单击选中，双击在新标签页中进行左右对比"
             >
               <span className={`file-status status-${file.status}`}>
@@ -78,17 +71,6 @@ export function DetailsPanel({
               <span className="file-path" title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}>
                 {file.path}
               </span>
-              <button
-                type="button"
-                className="detail-file-history"
-                title="查看文件历史"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onShowFileHistory(file.path);
-                }}
-              >
-                <History size={13} />
-              </button>
             </div>
           ))}
           {files.length === 0 && <div className="section-empty">该提交没有文件变更</div>}

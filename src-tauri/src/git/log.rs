@@ -186,6 +186,15 @@ pub fn get_commit_details(repo: &Path, hash: &str) -> GitResult<CommitDetails> {
 }
 
 pub fn get_file_history(repo: &Path, path: &str, limit: usize) -> GitResult<Vec<CommitSummary>> {
+    get_file_history_for(repo, path, None, limit)
+}
+
+pub fn get_file_history_for(
+    repo: &Path,
+    path: &str,
+    reference: Option<&str>,
+    limit: usize,
+) -> GitResult<Vec<CommitSummary>> {
     if path.is_empty() || path.starts_with('-') {
         return Err(GitError::Invalid("文件路径无效".into()));
     }
@@ -193,19 +202,12 @@ pub fn get_file_history(repo: &Path, path: &str, limit: usize) -> GitResult<Vec<
     let max_count = format!("--max-count={limit}");
     let format = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s%x1e";
     let format_arg = format!("--format={format}");
-    let output = super::command::run(
-        repo,
-        &[
-            "log",
-            "--follow",
-            "--date-order",
-            "--decorate=short",
-            &max_count,
-            &format_arg,
-            "--",
-            path,
-        ],
-    )?;
+    let mut args = vec!["log", "--follow", "--date-order", "--decorate=short"];
+    if let Some(reference) = reference {
+        args.push(validate_revision(reference)?);
+    }
+    args.extend([&max_count, &format_arg, "--", path]);
+    let output = super::command::run(repo, &args)?;
 
     Ok(output
         .stdout

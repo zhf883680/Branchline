@@ -19,6 +19,12 @@ export type GraphRow = {
   parents: Array<{ hash: string; lane: number }>;
 };
 
+export type GraphMetrics = {
+  width: number;
+  laneSpacing: number;
+  leftPadding: number;
+};
+
 export function layoutCommitGraph(commits: GraphCommit[]): GraphLayout {
   const lanes: Array<string | null> = [];
   const laneByHash = new Map<string, number>();
@@ -61,6 +67,23 @@ export function layoutCommitGraph(commits: GraphCommit[]): GraphLayout {
     ...rows.flatMap((row) => row.parents.map((parent) => parent.lane + 1)),
   );
   return { rows, laneCount };
+}
+
+export function getGraphMetrics(laneCount: number): GraphMetrics {
+  const leftPadding = 12;
+  const maxWidth = 180;
+  const preferredSpacing = 15;
+  const lanes = Math.max(1, laneCount);
+  const usableWidth = maxWidth - leftPadding * 2;
+  const laneSpacing = Math.min(
+    preferredSpacing,
+    usableWidth / Math.max(1, lanes - 1),
+  );
+  const width = Math.min(
+    maxWidth,
+    Math.max(38, leftPadding * 2 + Math.max(1, lanes - 1) * laneSpacing),
+  );
+  return { width, laneSpacing, leftPadding };
 }
 
 function firstFreeLane(lanes: Array<string | null>): number {

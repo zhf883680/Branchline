@@ -426,6 +426,28 @@ pub fn clone_repository(remote: &str, parent: &Path, name: Option<&str>) -> GitR
     Ok(parent.join(name))
 }
 
+pub fn list_repository_files(root: &Path) -> GitResult<Vec<String>> {
+    let output = super::command::run(
+        root,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+    )?;
+    let mut files: Vec<_> = output
+        .stdout
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(ToOwned::to_owned)
+        .collect();
+    files.sort();
+    files.dedup();
+    Ok(files)
+}
+
 fn repository_name_from_remote(remote: &str) -> String {
     let trimmed = remote.trim_end_matches('/');
     let last = trimmed

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use rebased_rust::git::repository::{clone_repository, open_repository};
+use rebased_rust::git::repository::{clone_repository, list_repository_files, open_repository};
 use tempfile::TempDir;
 
 fn git(repo: &Path, args: &[&str]) {
@@ -74,4 +74,14 @@ fn clones_a_repository_into_the_selected_directory() {
         open_repository(&cloned).unwrap().current_branch.as_deref(),
         Some("main")
     );
+}
+
+#[test]
+fn lists_tracked_and_untracked_repository_files() {
+    let temp = sample_repository();
+
+    let files = list_repository_files(temp.path()).expect("repository files");
+
+    assert!(files.contains(&"README.md".to_string()) || files.contains(&"readme.txt".to_string()));
+    assert!(files.contains(&"新文件.txt".to_string()));
 }

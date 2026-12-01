@@ -53,8 +53,22 @@ export function loadWorktreeDiff(repoPath: string, path: string, staged: boolean
   return command<DiffResult>("load_worktree_diff", { repoPath, path, staged });
 }
 
-export function loadFileHistory(repoPath: string, path: string, limit = 200) {
-  return command<CommitSummary[]>("load_file_history", { repoPath, path, limit });
+export function loadFileHistory(
+  repoPath: string,
+  path: string,
+  reference: string | null,
+  limit = 200,
+) {
+  return command<CommitSummary[]>("load_file_history", {
+    repoPath,
+    path,
+    reference,
+    limit,
+  });
+}
+
+export function listRepositoryFiles(repoPath: string) {
+  return command<string[]>("list_repo_files", { repoPath });
 }
 
 export function runGitAction(repoPath: string, action: GitAction) {

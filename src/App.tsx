@@ -29,7 +29,7 @@ import { LogView } from "./components/LogView";
 import { Modal } from "./components/Modal";
 import { SideBySideDiff } from "./components/SideBySideDiff";
 import { layoutCommitGraph } from "./lib/graph";
-import { formatRelativeTime, shortHash } from "./lib/format";
+import { shortHash } from "./lib/format";
 import { loadViewCache, saveViewCache } from "./lib/view-cache";
 import type {
   CommitDetails,
@@ -86,6 +86,8 @@ export default function App() {
   const [initialLoading, setInitialLoading] = useState(false);
   const [leftTab, setLeftTab] = useState<"changes" | "branches">("branches");
   const [historyReference, setHistoryReference] = useState<string | null>(null);
+  const [historyFile, setHistoryFile] = useState<string | null>(null);
+  const [repositoryFiles, setRepositoryFiles] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [author, setAuthor] = useState("");
   const [dateFilter, setDateFilter] = useState<"all" | "week" | "month" | "year">("all");
@@ -96,11 +98,6 @@ export default function App() {
     items: ContextMenuItem[];
   } | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [historyPanel, setHistoryPanel] = useState<{
-    path: string;
-    loading: boolean;
-    commits: CommitSummary[];
-  } | null>(null);
   const [recents, setRecents] = useState<string[]>(loadRecents);
   const [cacheReadyRoot, setCacheReadyRoot] = useState<string | null>(null);
 
@@ -144,13 +141,22 @@ export default function App() {
   }, []);
 
   const refreshRepository = useCallback(
-    async (root: string, reference: string | null) => {
-      const [nextSnapshot, nextCommits] = await Promise.all([
+    async (
+      root: string,
+      reference: string | null,
+      filePath: string | null = null,
+    ) => {
+      const historyPromise = filePath
+        ? api.loadFileHistory(root, filePath, reference)
+        : api.loadCommitLog(root, reference);
+      const [nextSnapshot, nextCommits, files] = await Promise.all([
         api.openRepository(root),
-        api.loadCommitLog(root, reference),
+        historyPromise,
+        api.listRepositoryFiles(root),
       ]);
       setSnapshot(nextSnapshot);
       setCommits(nextCommits);
+      setRepositoryFiles(files);
       setSelectedHash((current) =>
         current && nextCommits.some((commit) => commit.hash === current)
           ? current
@@ -173,17 +179,26 @@ export default function App() {
         (cached.historyReference && knownReferences.has(cached.historyReference))
           ? cached.historyReference ?? nextSnapshot.currentBranch
           : nextSnapshot.currentBranch;
+      const initialHistoryFile = cached.historyFile ?? null;
       setSnapshot(nextSnapshot);
       rememberRepo(nextSnapshot.root);
       setQuery(cached.query ?? "");
       setAuthor(cached.author ?? "");
       setDateFilter(cached.dateFilter ?? "all");
       setHistoryReference(initialReference);
-      const nextCommits = await api.loadCommitLog(
-        nextSnapshot.root,
-        initialReference,
-      );
+      setHistoryFile(initialHistoryFile);
+      const [nextCommits, files] = await Promise.all([
+        initialHistoryFile
+          ? api.loadFileHistory(
+              nextSnapshot.root,
+              initialHistoryFile,
+              initialReference,
+            )
+          : api.loadCommitLog(nextSnapshot.root, initialReference),
+        api.listRepositoryFiles(nextSnapshot.root),
+      ]);
       setCommits(nextCommits);
+      setRepositoryFiles(files);
       setSelectedHash(
         cached.selectedHash &&
           nextCommits.some((commit) => commit.hash === cached.selectedHash)
@@ -250,11 +265,13 @@ export default function App() {
       const now = Date.now();
       if (now - lastRefresh < 1500 || busy) return;
       lastRefresh = now;
-      refreshRepository(repoRoot, historyReference).catch(() => undefined);
+      refreshRepository(repoRoot, historyReference, historyFile).catch(
+        () => undefined,
+      );
     };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [busy, historyReference, refreshRepository, repoRoot]);
+  }, [busy, historyFile, historyReference, refreshRepository, repoRoot]);
 
   useEffect(() => {
     if (!repoRoot || cacheReadyRoot !== repoRoot) return;
@@ -264,12 +281,14 @@ export default function App() {
       dateFilter,
       selectedHash,
       selectedFile,
+      historyFile,
       historyReference,
     });
   }, [
     author,
     cacheReadyRoot,
     dateFilter,
+    historyFile,
     historyReference,
     query,
     repoRoot,
@@ -288,7 +307,6 @@ export default function App() {
       } else if (event.key === "Escape") {
         setContextMenu(null);
         setDialog(null);
-        setHistoryPanel(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -369,7 +387,7 @@ export default function App() {
     if (!repoRoot) return;
     setBusy(true);
     try {
-      await refreshRepository(repoRoot, historyReference);
+      await refreshRepository(repoRoot, historyReference, historyFile);
       notify("仓库已刷新");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -381,10 +399,14 @@ export default function App() {
   async function loadHistory(
     reference: string | null,
     root = repoRoot,
+    filePath: string | null = null,
   ): Promise<void> {
     if (!root) return;
-    const nextCommits = await api.loadCommitLog(root, reference);
+    const nextCommits = filePath
+      ? await api.loadFileHistory(root, filePath, reference)
+      : await api.loadCommitLog(root, reference);
     setHistoryReference(reference);
+    setHistoryFile(filePath);
     setCommits(nextCommits);
     setSelectedHash(nextCommits[0]?.hash ?? null);
     setSelectedFile(null);
@@ -414,6 +436,18 @@ export default function App() {
     }
   }
 
+  async function selectHistoryFile(path: string | null) {
+    if (!repoRoot) return;
+    setBusy(true);
+    try {
+      await loadHistory(historyReference, repoRoot, path);
+    } catch (error) {
+      notify(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function checkoutBranch(reference: string) {
     if (!repoRoot) return;
     const changed = await perform({ type: "checkout", reference });
@@ -428,7 +462,7 @@ export default function App() {
     setBusy(true);
     try {
       const message = await api.runGitAction(repoRoot, action);
-      await refreshRepository(repoRoot, historyReference);
+      await refreshRepository(repoRoot, historyReference, historyFile);
       notify(success ?? message);
       return true;
     } catch (error) {
@@ -449,14 +483,14 @@ export default function App() {
           await pushCurrentBranchAction();
           notify("提交并推送成功");
         } catch (pushError) {
-          await refreshRepository(repoRoot, historyReference);
+          await refreshRepository(repoRoot, historyReference, historyFile);
           notify(`提交成功，但推送失败：${errorMessage(pushError)}`, "error");
           return;
         }
       } else {
         notify(amend ? "提交已修补" : "提交成功");
       }
-      await refreshRepository(repoRoot, historyReference);
+      await refreshRepository(repoRoot, historyReference, historyFile);
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -487,7 +521,7 @@ export default function App() {
     setBusy(true);
     try {
       await pushCurrentBranchAction();
-      await refreshRepository(snapshot!.root, historyReference);
+      await refreshRepository(snapshot!.root, historyReference, historyFile);
       notify("推送完成");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -712,18 +746,6 @@ export default function App() {
         },
       ],
     });
-  }
-
-  async function showFileHistory(path: string) {
-    if (!repoRoot) return;
-    setHistoryPanel({ path, loading: true, commits: [] });
-    try {
-      const fileCommits = await api.loadFileHistory(repoRoot, path);
-      setHistoryPanel({ path, loading: false, commits: fileCommits });
-    } catch (error) {
-      setHistoryPanel(null);
-      notify(errorMessage(error), "error");
-    }
   }
 
   function updateDiffTab(id: string, patch: Partial<DiffTab>) {
@@ -1065,9 +1087,12 @@ export default function App() {
                 query={query}
                 author={author}
                 dateFilter={dateFilter}
+                repositoryFiles={repositoryFiles}
+                historyFile={historyFile}
                 onQueryChange={setQuery}
                 onAuthorChange={setAuthor}
                 onDateFilterChange={setDateFilter}
+                onSelectHistoryFile={selectHistoryFile}
                 onSelect={setSelectedHash}
                 onCommitMenu={showCommitMenu}
               />
@@ -1088,7 +1113,6 @@ export default function App() {
             selectedFile={selectedFile}
             onSelectFile={setSelectedFile}
             onOpenFile={openCommitFileDiff}
-            onShowFileHistory={showFileHistory}
             onCopyHash={copyText}
             onSelectBranchHistory={selectHistory}
           />
@@ -1110,37 +1134,6 @@ export default function App() {
         />
       )}
       {dialog && <DialogHost dialog={dialog} onClose={() => setDialog(null)} />}
-      {historyPanel && (
-        <Modal
-          title={`文件历史 · ${historyPanel.path}`}
-          confirmText="关闭"
-          onConfirm={() => {
-            setHistoryPanel(null);
-            return true;
-          }}
-          onClose={() => setHistoryPanel(null)}
-        >
-          <div className="file-history-list">
-            {historyPanel.loading && <div className="panel-empty compact">正在读取文件历史…</div>}
-            {!historyPanel.loading && historyPanel.commits.length === 0 && (
-              <div className="panel-empty compact">没有找到文件历史</div>
-            )}
-            {historyPanel.commits.map((commit) => (
-              <button
-                type="button"
-                key={commit.hash}
-                onClick={() => {
-                  setHistoryPanel(null);
-                  setSelectedHash(commit.hash);
-                }}
-              >
-                <span>{commit.subject}</span>
-                <small>{shortHash(commit.hash)} · {commit.authorName} · {formatRelativeTime(commit.authoredAt)}</small>
-              </button>
-            ))}
-          </div>
-        </Modal>
-      )}
       <Toast toast={toast} />
     </div>
   );

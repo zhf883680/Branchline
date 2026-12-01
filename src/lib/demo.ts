@@ -223,6 +223,17 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "load_file_history":
       value = commits.slice(0, 4);
       break;
+    case "list_repo_files":
+      value = [
+        "README.md",
+        "docs/history.md",
+        "src/App.tsx",
+        "src/components/CommitGraph.tsx",
+        "src/components/DetailsPanel.tsx",
+        "src/lib/graph.ts",
+        "src/styles.css",
+      ];
+      break;
     case "run_git_action":
       value = "浏览器预览模式不执行 Git 操作";
       break;
