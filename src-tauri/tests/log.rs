@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 use rebased_rust::git::diff::{get_commit_diff, get_worktree_diff};
-use rebased_rust::git::log::{get_commit_details, load_log, load_log_for};
+use rebased_rust::git::log::{get_commit_details, get_file_history, load_log, load_log_for};
 use tempfile::TempDir;
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -106,6 +106,17 @@ fn finds_the_branches_that_contain_a_commit() {
         .containing_branches
         .iter()
         .any(|branch| branch.name == "feature" && !branch.current));
+}
+
+#[test]
+fn lists_the_commits_that_changed_a_selected_file() {
+    let (temp, _) = setup();
+
+    let history = get_file_history(temp.path(), "shared.txt", 20).expect("file history");
+
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0].subject, "主分支修改");
+    assert_eq!(history[1].subject, "初始提交");
 }
 
 #[test]

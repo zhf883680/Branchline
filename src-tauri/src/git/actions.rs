@@ -36,6 +36,10 @@ pub enum GitAction {
         name: String,
         force: bool,
     },
+    DeleteRemoteBranch {
+        remote: String,
+        branch: String,
+    },
     RenameBranch {
         old_name: String,
         new_name: String,
@@ -117,6 +121,9 @@ pub fn execute_action(repo: &Path, action: GitAction) -> GitResult<String> {
         GitAction::Checkout { reference } => checkout(repo, &reference),
         GitAction::CreateBranch { name, checkout } => create_branch(repo, &name, checkout),
         GitAction::DeleteBranch { name, force } => delete_branch(repo, &name, force),
+        GitAction::DeleteRemoteBranch { remote, branch } => {
+            delete_remote_branch(repo, &remote, &branch)
+        }
         GitAction::RenameBranch { old_name, new_name } => rename_branch(repo, &old_name, &new_name),
         GitAction::Fetch { remote } => fetch(repo, remote.as_deref()),
         GitAction::Pull { remote, rebase } => pull(repo, remote.as_deref(), rebase),
@@ -256,6 +263,13 @@ fn delete_branch(repo: &Path, name: &str, force: bool) -> GitResult<String> {
     let flag = if force { "-D" } else { "-d" };
     super::command::run(repo, &["branch", flag, name])?;
     Ok(format!("已删除分支 {name}"))
+}
+
+fn delete_remote_branch(repo: &Path, remote: &str, branch: &str) -> GitResult<String> {
+    let remote = validate_revision(remote)?;
+    let branch = validate_branch_name(branch)?;
+    super::command::run(repo, &["push", "--delete", remote, branch])?;
+    Ok(format!("已删除远端分支 {remote}/{branch}"))
 }
 
 fn rename_branch(repo: &Path, old_name: &str, new_name: &str) -> GitResult<String> {

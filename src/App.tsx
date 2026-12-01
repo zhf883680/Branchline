@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Clock3,
   CloudDownload,
+  FileCode2,
   FolderGit2,
   GitBranch,
   GitFork,
@@ -26,8 +27,10 @@ import { DetailsPanel } from "./components/DetailsPanel";
 import { IconButton } from "./components/IconButton";
 import { LogView } from "./components/LogView";
 import { Modal } from "./components/Modal";
+import { SideBySideDiff } from "./components/SideBySideDiff";
 import { layoutCommitGraph } from "./lib/graph";
 import { formatRelativeTime, shortHash } from "./lib/format";
+import { loadViewCache, saveViewCache } from "./lib/view-cache";
 import type {
   CommitDetails,
   CommitSummary,
@@ -54,6 +57,14 @@ type DialogConfig = {
 
 type ToastState = { message: string; type: "success" | "error" };
 
+type DiffTab = {
+  id: string;
+  title: string;
+  subtitle: string;
+  diff: DiffResult | null;
+  loading: boolean;
+};
+
 const OPERATION_LABELS: Record<string, string> = {
   merge: "合并",
   rebase: "变基",
@@ -68,14 +79,12 @@ export default function App() {
   const [selectedHash, setSelectedHash] = useState<string | null>(null);
   const [details, setDetails] = useState<CommitDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
-  const [diff, setDiff] = useState<DiffResult | null>(null);
-  const [diffTitle, setDiffTitle] = useState("");
-  const [diffLoading, setDiffLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const [worktreeDiffMode, setWorktreeDiffMode] = useState(false);
+  const [diffTabs, setDiffTabs] = useState<DiffTab[]>([]);
+  const [activeCenterTab, setActiveCenterTab] = useState("history");
   const [busy, setBusy] = useState(false);
   const [initialLoading, setInitialLoading] = useState(false);
-  const [leftTab, setLeftTab] = useState<"changes" | "branches">("changes");
+  const [leftTab, setLeftTab] = useState<"changes" | "branches">("branches");
   const [historyReference, setHistoryReference] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [author, setAuthor] = useState("");
@@ -93,6 +102,7 @@ export default function App() {
     commits: CommitSummary[];
   } | null>(null);
   const [recents, setRecents] = useState<string[]>(loadRecents);
+  const [cacheReadyRoot, setCacheReadyRoot] = useState<string | null>(null);
 
   const repoRoot = snapshot?.root ?? null;
   const layout = useMemo(() => layoutCommitGraph(commits), [commits]);
@@ -118,6 +128,7 @@ export default function App() {
       return !cutoff || new Date(commit.authoredAt).getTime() >= cutoff;
     });
   }, [author, commits, dateFilter, query]);
+  const activeDiffTab = diffTabs.find((tab) => tab.id === activeCenterTab);
 
   const notify = useCallback((message: string, type: ToastState["type"] = "success") => {
     setToast({ message, type });
@@ -152,17 +163,37 @@ export default function App() {
 
   const adoptRepository = useCallback(
     async (nextSnapshot: RepositorySnapshot) => {
+      const cached = loadViewCache(nextSnapshot.root);
+      const knownReferences = new Set([
+        ...nextSnapshot.branches.map((branch) => branch.name),
+        ...nextSnapshot.tags.map((tag) => tag.name),
+      ]);
+      const initialReference =
+        cached.historyReference === null ||
+        (cached.historyReference && knownReferences.has(cached.historyReference))
+          ? cached.historyReference ?? nextSnapshot.currentBranch
+          : nextSnapshot.currentBranch;
       setSnapshot(nextSnapshot);
       rememberRepo(nextSnapshot.root);
-      setHistoryReference(nextSnapshot.currentBranch);
+      setQuery(cached.query ?? "");
+      setAuthor(cached.author ?? "");
+      setDateFilter(cached.dateFilter ?? "all");
+      setHistoryReference(initialReference);
       const nextCommits = await api.loadCommitLog(
         nextSnapshot.root,
-        nextSnapshot.currentBranch,
+        initialReference,
       );
       setCommits(nextCommits);
-      setSelectedHash(nextCommits[0]?.hash ?? null);
-      setSelectedFile(null);
-      setDiff(null);
+      setSelectedHash(
+        cached.selectedHash &&
+          nextCommits.some((commit) => commit.hash === cached.selectedHash)
+          ? cached.selectedHash
+          : nextCommits[0]?.hash ?? null,
+      );
+      setSelectedFile(cached.selectedFile ?? null);
+      setDiffTabs([]);
+      setActiveCenterTab("history");
+      setCacheReadyRoot(nextSnapshot.root);
     },
     [rememberRepo],
   );
@@ -226,6 +257,27 @@ export default function App() {
   }, [busy, historyReference, refreshRepository, repoRoot]);
 
   useEffect(() => {
+    if (!repoRoot || cacheReadyRoot !== repoRoot) return;
+    saveViewCache(repoRoot, {
+      query,
+      author,
+      dateFilter,
+      selectedHash,
+      selectedFile,
+      historyReference,
+    });
+  }, [
+    author,
+    cacheReadyRoot,
+    dateFilter,
+    historyReference,
+    query,
+    repoRoot,
+    selectedFile,
+    selectedHash,
+  ]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "o") {
         event.preventDefault();
@@ -250,6 +302,24 @@ export default function App() {
       title: "选择 Git 仓库",
     });
     if (typeof selected === "string") await openPath(selected);
+  }
+
+  function openRepositoryMenu(event: React.MouseEvent<HTMLButtonElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const items: ContextMenuItem[] = recents.map((path) => ({
+      label: `${path === repoRoot ? "✓ " : ""}${basename(path)}`,
+      disabled: path === repoRoot,
+      onSelect: () => void openPath(path),
+    }));
+    items.push(
+      { label: "打开其他仓库…", onSelect: () => void pickRepository() },
+      { label: "克隆仓库…", onSelect: () => void cloneRepository() },
+    );
+    setContextMenu({
+      x: rect.left,
+      y: rect.bottom + 5,
+      items,
+    });
   }
 
   async function cloneRepository() {
@@ -318,7 +388,6 @@ export default function App() {
     setCommits(nextCommits);
     setSelectedHash(nextCommits[0]?.hash ?? null);
     setSelectedFile(null);
-    setDiff(null);
   }
 
   async function selectHistory(reference: string) {
@@ -529,6 +598,22 @@ export default function App() {
         () => perform({ type: "deleteBranch", name: target, force: true }),
         true,
       );
+    } else if (reference.startsWith("deleteRemote:")) {
+      const remoteReference = reference.slice(13);
+      const separator = remoteReference.indexOf("/");
+      const remote = remoteReference.slice(0, separator);
+      const branch = remoteReference.slice(separator + 1);
+      confirmAction(
+        "删除远端分支",
+        `确定从 ${remote} 删除分支 ${branch} 吗？该操作会同时影响其他协作者。`,
+        () =>
+          perform({
+            type: "deleteRemoteBranch",
+            remote,
+            branch,
+          }),
+        true,
+      );
     } else if (reference.startsWith("deleteTag:")) {
       const target = reference.slice(10);
       confirmAction(
@@ -641,43 +726,62 @@ export default function App() {
     }
   }
 
-  async function selectCommitFile(path: string) {
+  function updateDiffTab(id: string, patch: Partial<DiffTab>) {
+    setDiffTabs((current) =>
+      current.map((tab) => (tab.id === id ? { ...tab, ...patch } : tab)),
+    );
+  }
+
+  async function openDiffTab(
+    tab: Omit<DiffTab, "diff" | "loading">,
+    filePath: string,
+    load: () => Promise<DiffResult>,
+  ) {
+    setSelectedFile(filePath);
+    setActiveCenterTab(tab.id);
+    setDiffTabs((current) =>
+      current.some((item) => item.id === tab.id)
+        ? current
+        : [...current, { ...tab, diff: null, loading: true }],
+    );
+    try {
+      const nextDiff = await load();
+      updateDiffTab(tab.id, { diff: nextDiff, loading: false });
+    } catch (error) {
+      updateDiffTab(tab.id, { loading: false });
+      notify(errorMessage(error), "error");
+    }
+  }
+
+  async function openCommitFileDiff(path: string) {
     if (!repoRoot || !selectedHash) return;
-    setWorktreeDiffMode(false);
-    setSelectedFile(path);
-    setDiffTitle(path);
-    setDiffLoading(true);
-    setDiff(null);
-    try {
-      setDiff(await api.loadCommitDiff(repoRoot, selectedHash, path));
-    } catch (error) {
-      notify(errorMessage(error), "error");
-    } finally {
-      setDiffLoading(false);
-    }
+    await openDiffTab(
+      {
+        id: `commit:${selectedHash}:${path}`,
+        title: path.split("/").at(-1) ?? path,
+        subtitle: `${shortHash(selectedHash)} · ${path}`,
+      },
+      path,
+      () => api.loadCommitDiff(repoRoot, selectedHash, path),
+    );
   }
 
-  async function selectWorkingChange(entry: StatusEntry, staged: boolean) {
+  async function openWorkingChangeDiff(entry: StatusEntry, staged: boolean) {
     if (!repoRoot) return;
-    setWorktreeDiffMode(true);
-    setSelectedFile(entry.path);
-    setDiffTitle(`${entry.path}${staged ? "（已暂存）" : ""}`);
-    setDiffLoading(true);
-    setDiff(null);
-    try {
-      setDiff(await api.loadWorktreeDiff(repoRoot, entry.path, staged));
-    } catch (error) {
-      notify(errorMessage(error), "error");
-    } finally {
-      setDiffLoading(false);
-    }
+    await openDiffTab(
+      {
+        id: `worktree:${staged}:${entry.path}`,
+        title: entry.path.split("/").at(-1) ?? entry.path,
+        subtitle: `${staged ? "已暂存" : "未暂存"} · ${entry.path}`,
+      },
+      entry.path,
+      () => api.loadWorktreeDiff(repoRoot, entry.path, staged),
+    );
   }
 
-  function closeDiff() {
-    setSelectedFile(null);
-    setDiff(null);
-    setDiffTitle("");
-    setWorktreeDiffMode(false);
+  function closeDiffTab(id: string) {
+    setDiffTabs((current) => current.filter((tab) => tab.id !== id));
+    setActiveCenterTab("history");
   }
 
   async function copyText(value: string) {
@@ -713,7 +817,7 @@ export default function App() {
           <div className="welcome-logo">
             <GitFork size={44} strokeWidth={1.8} />
           </div>
-          <h1>Rebased <span>Rust</span></h1>
+          <h1>枝序 <span>Git</span></h1>
           <p>专注 Git 的 macOS 桌面客户端</p>
           <div className="welcome-actions">
             <button type="button" className="button primary large" onClick={pickRepository}>
@@ -764,9 +868,9 @@ export default function App() {
       <header className="titlebar" data-tauri-drag-region>
         <div className="brand" data-tauri-drag-region>
           <span className="brand-mark"><GitFork size={18} /></span>
-          <span className="brand-name">Rebased Rust</span>
+          <span className="brand-name">枝序 Git</span>
         </div>
-        <button type="button" className="repo-switcher" onClick={pickRepository}>
+        <button type="button" className="repo-switcher" onClick={openRepositoryMenu}>
           <FolderGit2 size={15} />
           <span>{snapshot.name}</span>
           <ChevronDown size={13} />
@@ -837,7 +941,8 @@ export default function App() {
             <ChangesPanel
               status={snapshot.status}
               busy={busy}
-              onSelect={selectWorkingChange}
+              onSelect={(entry) => setSelectedFile(entry.path)}
+              onOpenDiff={openWorkingChangeDiff}
               onAction={(type, paths) => {
                 if (type === "discard") requestDiscard(paths);
                 else void perform({ type, paths });
@@ -854,6 +959,7 @@ export default function App() {
               historyReference={historyReference}
               onSelectHistory={selectHistory}
               onCheckout={handleBranchReference}
+              onCopyBranch={copyText}
               onCreateBranch={promptCreateBranch}
               onCreateTag={promptCreateTag}
               onStash={promptStash}
@@ -863,79 +969,125 @@ export default function App() {
         </aside>
 
         <main className="center-pane">
-          <div className="log-heading">
-            <div>
-              <History size={17} />
-              <strong>提交历史</strong>
-              <span className="head-chip" title="当前提交历史范围">
-                {historyReference ?? "全部分支"}
-              </span>
-              {historyReference && (
-                <IconButton label="查看全部分支历史" onClick={showAllHistory} disabled={busy}>
-                  <X size={13} />
-                </IconButton>
-              )}
-            </div>
-            <div className="log-heading-actions">
-              {(snapshot.ahead > 0 || snapshot.behind > 0) && (
-                <span className="tracking-summary">
-                  {snapshot.ahead > 0 && `↑ ${snapshot.ahead}`}
-                  {snapshot.behind > 0 && `↓ ${snapshot.behind}`}
+          <div className="workspace-tabs">
+            <button
+              type="button"
+              className={!activeDiffTab ? "active" : ""}
+              onClick={() => setActiveCenterTab("history")}
+            >
+              <History size={14} />
+              提交历史
+            </button>
+            {diffTabs.map((tab) => (
+              <button
+                type="button"
+                key={tab.id}
+                className={activeCenterTab === tab.id ? "active" : ""}
+                title={tab.subtitle}
+                onClick={() => setActiveCenterTab(tab.id)}
+              >
+                <FileCode2 size={14} />
+                <span>{tab.title}</span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="tab-close"
+                  aria-label="关闭差异标签"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    closeDiffTab(tab.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.stopPropagation();
+                      closeDiffTab(tab.id);
+                    }
+                  }}
+                >
+                  <X size={12} />
                 </span>
-              )}
-              <IconButton label="筛选" active={Boolean(query || author || dateFilter !== "all")} onClick={() => document.querySelector<HTMLInputElement>(".log-search input")?.focus()}>
-                <ListFilter size={16} />
-              </IconButton>
-              <IconButton label="更多操作" onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setContextMenu({
-                  x: rect.right - 200,
-                  y: rect.bottom + 5,
-                  items: [
-                    { label: "新建分支", onSelect: promptCreateBranch },
-                    { label: "新建标签", onSelect: promptCreateTag },
-                    { label: "储藏修改", onSelect: promptStash },
-                    { label: "克隆其他仓库…", onSelect: cloneRepository },
-                  ],
-                });
-              }}>
-                <MoreHorizontal size={17} />
-              </IconButton>
-            </div>
+              </button>
+            ))}
           </div>
-          <LogView
-            commits={filteredCommits}
-            layout={layout}
-            selectedHash={selectedHash}
-            query={query}
-            author={author}
-            dateFilter={dateFilter}
-            onQueryChange={setQuery}
-            onAuthorChange={setAuthor}
-            onDateFilterChange={setDateFilter}
-            onSelect={setSelectedHash}
-            onCommitMenu={showCommitMenu}
-          />
+          {activeDiffTab ? (
+            <SideBySideDiff
+              title={activeDiffTab.title}
+              subtitle={activeDiffTab.subtitle}
+              diff={activeDiffTab.diff}
+              loading={activeDiffTab.loading}
+            />
+          ) : (
+            <>
+              <div className="log-heading">
+                <div>
+                  <History size={17} />
+                  <strong>提交历史</strong>
+                  <span className="head-chip" title="当前提交历史范围">
+                    {historyReference ?? "全部分支"}
+                  </span>
+                  {historyReference && (
+                    <IconButton label="查看全部分支历史" onClick={showAllHistory} disabled={busy}>
+                      <X size={13} />
+                    </IconButton>
+                  )}
+                </div>
+                <div className="log-heading-actions">
+                  {(snapshot.ahead > 0 || snapshot.behind > 0) && (
+                    <span className="tracking-summary">
+                      {snapshot.ahead > 0 && `↑ ${snapshot.ahead}`}
+                      {snapshot.behind > 0 && `↓ ${snapshot.behind}`}
+                    </span>
+                  )}
+                  <IconButton label="筛选" active={Boolean(query || author || dateFilter !== "all")} onClick={() => document.querySelector<HTMLInputElement>(".log-search input")?.focus()}>
+                    <ListFilter size={16} />
+                  </IconButton>
+                  <IconButton label="更多操作" onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setContextMenu({
+                      x: rect.right - 200,
+                      y: rect.bottom + 5,
+                      items: [
+                        { label: "新建分支", onSelect: promptCreateBranch },
+                        { label: "新建标签", onSelect: promptCreateTag },
+                        { label: "储藏修改", onSelect: promptStash },
+                        { label: "克隆其他仓库…", onSelect: cloneRepository },
+                      ],
+                    });
+                  }}>
+                    <MoreHorizontal size={17} />
+                  </IconButton>
+                </div>
+              </div>
+              <LogView
+                commits={filteredCommits}
+                layout={layout}
+                selectedHash={selectedHash}
+                query={query}
+                author={author}
+                dateFilter={dateFilter}
+                onQueryChange={setQuery}
+                onAuthorChange={setAuthor}
+                onDateFilterChange={setDateFilter}
+                onSelect={setSelectedHash}
+                onCommitMenu={showCommitMenu}
+              />
+            </>
+          )}
         </main>
 
         <aside className="right-pane">
           <div className="right-pane-title">
             <div>
               <Clock3 size={16} />
-              <strong>{worktreeDiffMode ? "工作区差异" : "提交详情"}</strong>
+              <strong>提交详情</strong>
             </div>
             {detailsLoading && <LoaderCircle className="spin" size={15} />}
           </div>
           <DetailsPanel
             details={details}
-            diff={diff}
-            diffTitle={diffTitle}
-            diffMeta={worktreeDiffMode ? "工作区" : undefined}
-            diffBackLabel={worktreeDiffMode ? "返回提交" : "返回提交"}
-            loading={diffLoading}
             selectedFile={selectedFile}
-            onSelectFile={selectCommitFile}
-            onBackToDetails={closeDiff}
+            onSelectFile={setSelectedFile}
+            onOpenFile={openCommitFileDiff}
             onShowFileHistory={showFileHistory}
             onCopyHash={copyText}
             onSelectBranchHistory={selectHistory}

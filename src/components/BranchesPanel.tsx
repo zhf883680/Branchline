@@ -27,6 +27,7 @@ type Props = {
   historyReference: string | null;
   onSelectHistory: (reference: string) => void;
   onCheckout: (reference: string) => void;
+  onCopyBranch: (name: string) => void;
   onCreateBranch: () => void;
   onCreateTag: () => void;
   onStash: () => void;
@@ -38,6 +39,7 @@ export function BranchesPanel({
   historyReference,
   onSelectHistory,
   onCheckout,
+  onCopyBranch,
   onCreateBranch,
   onCreateTag,
   onStash,
@@ -123,7 +125,17 @@ export function BranchesPanel({
           onSelect: () => onCheckout(`delete:${name}`),
         });
       }
+    } else {
+      items.push({
+        label: "删除远端分支",
+        danger: true,
+        onSelect: () => onCheckout(`deleteRemote:${name}`),
+      });
     }
+    items.push({
+      label: "复制分支名",
+      onSelect: () => onCopyBranch(name),
+    });
     return items;
   }
 
@@ -140,7 +152,7 @@ export function BranchesPanel({
             <button
               type="button"
               className="ref-folder-row"
-              style={{ paddingLeft: 10 + depth * 16 }}
+              style={{ paddingLeft: 20 + depth * 16 }}
               onClick={() =>
                 setCollapsed((current) => ({
                   ...current,
@@ -179,7 +191,7 @@ export function BranchesPanel({
           ]
             .filter(Boolean)
             .join(" ")}
-          style={{ paddingLeft: 10 + depth * 16 }}
+          style={{ paddingLeft: 20 + depth * 16 }}
           role="button"
           tabIndex={0}
           title={`${branch.name}\n单击选中，双击查看历史；右键进行 Git 操作`}

@@ -1,4 +1,4 @@
-# Rebased Rust macOS Design
+# 枝序 Git macOS Design
 
 ## Objective
 

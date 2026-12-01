@@ -106,5 +106,5 @@ pub fn run() {
             startup_repository
         ])
         .run(tauri::generate_context!())
-        .expect("运行 Rebased Rust 失败");
+        .expect("运行枝序 Git 失败");
 }

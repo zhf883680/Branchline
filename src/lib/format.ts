@@ -16,6 +16,15 @@ export function formatRelativeTime(value: string, now = new Date()): string {
   }).format(date);
 }
 
+export function formatCommitDateTime(value: string, now = new Date()): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const datePart = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const yearPart =
+    date.getFullYear() === now.getFullYear() ? "" : `${date.getFullYear()}-`;
+  return `${yearPart}${datePart} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function formatFileStatus(status: string): string {
   const labels: Record<string, string> = {
     A: "新增",
@@ -32,4 +41,8 @@ export function formatFileStatus(status: string): string {
 
 export function shortHash(hash: string): string {
   return hash.slice(0, 7);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
 }

@@ -17,6 +17,7 @@ type Props = {
   status: StatusEntry[];
   busy: boolean;
   onSelect: (entry: StatusEntry, staged: boolean) => void;
+  onOpenDiff: (entry: StatusEntry, staged: boolean) => void;
   onAction: (type: "stage" | "unstage" | "discard", paths: string[]) => void;
   onResolve: (path: string, resolution: "ours" | "theirs") => void;
   onCommit: (message: string, amend: boolean, push: boolean) => void;
@@ -27,6 +28,7 @@ export function ChangesPanel({
   status,
   busy,
   onSelect,
+  onOpenDiff,
   onAction,
   onResolve,
   onCommit,
@@ -109,8 +111,12 @@ export function ChangesPanel({
               key={`${stagedSection}-${entry.path}`}
               role="button"
               tabIndex={0}
+              title="单击选中，双击在新标签页中查看左右对比"
               onClick={() => onSelect(entry, stagedSection)}
-              onKeyDown={(event) => event.key === "Enter" && onSelect(entry, stagedSection)}
+              onDoubleClick={() => onOpenDiff(entry, stagedSection)}
+              onKeyDown={(event) =>
+                event.key === "Enter" && onOpenDiff(entry, stagedSection)
+              }
               onContextMenu={(event) => {
                 event.preventDefault();
                 onContextMenu(event.clientX, event.clientY, rowMenu(entry, stagedSection));

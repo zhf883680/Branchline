@@ -2,7 +2,11 @@ import { ArrowDownUp, CalendarDays, Search, UserRound } from "lucide-react";
 import type { CommitSummary } from "../types";
 import type { GraphLayout } from "../lib/graph";
 import { CommitGraph } from "./CommitGraph";
-import { formatRelativeTime, shortHash } from "../lib/format";
+import {
+  formatCommitDateTime,
+  formatRelativeTime,
+  shortHash,
+} from "../lib/format";
 
 type Props = {
   commits: CommitSummary[];
@@ -110,7 +114,12 @@ export function LogView({
                   <span className="commit-author" title={commit.authorEmail}>
                     {commit.authorName}
                   </span>
-                  <span className="commit-date">{formatRelativeTime(commit.authoredAt)}</span>
+                  <span
+                    className="commit-date"
+                    title={formatRelativeTime(commit.authoredAt)}
+                  >
+                    {formatCommitDateTime(commit.authoredAt)}
+                  </span>
                   <span className="commit-hash">{shortHash(commit.hash)}</span>
                 </div>
               ))}

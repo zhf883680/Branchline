@@ -1,4 +1,4 @@
-# Rebased Rust
+# 枝序 Git
 
 一个只面向 macOS 的中文 Git 桌面客户端。界面参考 [Rebased](https://github.com/DetachHead/rebased) 的三栏工作区，但不包含 IntelliJ 平台、Java 运行时、项目索引、语言服务和与 Git 无关的 IDE 功能。
 
@@ -10,9 +10,12 @@
 - 中文提交图，支持并行分支和合并关系
 - 双击分支或标签只切换历史查看范围，不修改当前分支和工作区
 - 本地与远端分支按 `/` 显示为可折叠文件夹层级
+- 分支右键支持检出、删除本地/远端分支和复制分支名
 - 按提交说明、哈希、作者和时间范围筛选
+- 提交列表显示具体日期时间，不再换行显示相对时间
 - 查看提交详情、父提交、引用、作者、时间、完整提交说明和包含该提交的所有分支
-- 查看提交文件列表与统一差异
+- 双击变更文件打开可关闭的新标签页，左右对比旧版本与新版本
+- 从文件入口直接查看该文件的提交历史
 - 工作区已暂存、未暂存、未跟踪和冲突文件
 - 暂存、取消暂存、丢弃修改和解决冲突
 - 提交、修补提交、提交并推送
@@ -24,6 +27,7 @@
 - 查看文件历史
 - 合并、变基、拣选或回退冲突时中止/继续操作
 - 命令行或环境变量直接指定初始仓库
+- 按仓库缓存搜索词、作者、时间范围、历史分支、选中提交和选中文件
 
 ## 技术栈
 
@@ -70,14 +74,14 @@ npm run tauri build
 
 产物：
 
-- `src-tauri/target/release/bundle/macos/Rebased Rust.app`
-- `src-tauri/target/release/bundle/dmg/Rebased Rust_0.1.0_aarch64.dmg`
+- `src-tauri/target/release/bundle/macos/枝序 Git.app`
+- `src-tauri/target/release/bundle/dmg/枝序 Git_0.1.0_aarch64.dmg`
 
 ## 直接打开指定仓库
 
 ```bash
 REBASED_RUST_REPO=/path/to/repository \
-  "src-tauri/target/release/bundle/macos/Rebased Rust.app/Contents/MacOS/rebased-rust"
+  "src-tauri/target/release/bundle/macos/枝序 Git.app/Contents/MacOS/rebased-rust"
 ```
 
 应用也会尝试读取启动参数中的第一个目录。

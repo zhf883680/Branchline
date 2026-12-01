@@ -127,6 +127,7 @@ fn checks_out_a_remote_branch_as_a_local_tracking_branch() {
     let work_text = work.to_string_lossy().to_string();
     let source_text = source.path().to_string_lossy().to_string();
     git(root.path(), &["clone", "--bare", &source_text, &bare_text]);
+    git(&bare, &["symbolic-ref", "HEAD", "refs/heads/main"]);
     git(root.path(), &["clone", &bare_text, &work_text]);
 
     execute_action(
@@ -143,6 +144,32 @@ fn checks_out_a_remote_branch_as_a_local_tracking_branch() {
         .branches
         .iter()
         .any(|branch| branch.current && !branch.remote));
+}
+
+#[test]
+fn deletes_a_branch_from_the_selected_remote() {
+    let source = repository();
+    git(source.path(), &["switch", "-c", "feature"]);
+    let root = TempDir::new().unwrap();
+    let bare = root.path().join("remote.git");
+    let work = root.path().join("work");
+    let bare_text = bare.to_string_lossy().to_string();
+    let work_text = work.to_string_lossy().to_string();
+    let source_text = source.path().to_string_lossy().to_string();
+    git(root.path(), &["clone", "--bare", &source_text, &bare_text]);
+    git(&bare, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+    git(root.path(), &["clone", &bare_text, &work_text]);
+
+    execute_action(
+        &work,
+        GitAction::DeleteRemoteBranch {
+            remote: "origin".into(),
+            branch: "feature".into(),
+        },
+    )
+    .expect("delete remote branch");
+
+    assert_eq!(git(&bare, &["branch", "--list", "feature"]), "");
 }
 
 #[test]

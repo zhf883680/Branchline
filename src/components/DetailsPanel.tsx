@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Copy,
   FileCode2,
   GitBranch,
@@ -8,55 +7,29 @@ import {
   Cloud,
   UserRound,
 } from "lucide-react";
-import type { CommitDetails, DiffResult } from "../types";
+import type { CommitDetails } from "../types";
 import { formatFileStatus, shortHash } from "../lib/format";
-import { DiffViewer } from "./DiffViewer";
 import { IconButton } from "./IconButton";
 
 type Props = {
   details: CommitDetails | null;
-  diff: DiffResult | null;
-  diffTitle: string;
-  loading: boolean;
   selectedFile: string | null;
   onSelectFile: (path: string) => void;
-  onBackToDetails: () => void;
+  onOpenFile: (path: string) => void;
   onShowFileHistory: (path: string) => void;
   onCopyHash: (hash: string) => void;
   onSelectBranchHistory: (reference: string) => void;
-  diffBackLabel?: string;
-  diffMeta?: string;
 };
 
 export function DetailsPanel({
   details,
-  diff,
-  diffTitle,
-  loading,
   selectedFile,
   onSelectFile,
-  onBackToDetails,
+  onOpenFile,
   onShowFileHistory,
   onCopyHash,
   onSelectBranchHistory,
-  diffBackLabel = "返回提交",
-  diffMeta,
 }: Props) {
-  if (selectedFile) {
-    return (
-      <div className="details-panel diff-mode">
-        <div className="diff-back-row">
-          <button type="button" className="button ghost" onClick={onBackToDetails}>
-            <ArrowLeft size={15} />
-            {diffBackLabel}
-          </button>
-          <span className="muted">{diffMeta ?? shortHash(details?.summary.hash ?? "")}</span>
-        </div>
-        <DiffViewer diff={diff} title={diffTitle || selectedFile} loading={loading} />
-      </div>
-    );
-  }
-
   if (!details) {
     return (
       <div className="details-panel">
@@ -84,14 +57,20 @@ export function DetailsPanel({
             <div
               role="button"
               tabIndex={0}
-              className="detail-file-row"
+              className={`detail-file-row ${
+                selectedFile === file.path ? "selected" : ""
+              }`}
               key={`${file.status}-${file.path}`}
               onClick={() => onSelectFile(file.path)}
-              onKeyDown={(event) => event.key === "Enter" && onSelectFile(file.path)}
+              onDoubleClick={() => onOpenFile(file.path)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onOpenFile(file.path);
+              }}
               onContextMenu={(event) => {
                 event.preventDefault();
                 onShowFileHistory(file.path);
               }}
+              title="单击选中，双击在新标签页中进行左右对比"
             >
               <span className={`file-status status-${file.status}`}>
                 {formatFileStatus(file.status)}
@@ -99,7 +78,17 @@ export function DetailsPanel({
               <span className="file-path" title={file.originalPath ? `${file.originalPath} → ${file.path}` : file.path}>
                 {file.path}
               </span>
-              <History size={13} className="detail-file-history" />
+              <button
+                type="button"
+                className="detail-file-history"
+                title="查看文件历史"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onShowFileHistory(file.path);
+                }}
+              >
+                <History size={13} />
+              </button>
             </div>
           ))}
           {files.length === 0 && <div className="section-empty">该提交没有文件变更</div>}

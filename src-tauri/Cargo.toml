@@ -1,7 +1,7 @@
 [package]
 name = "rebased-rust"
 version = "0.1.0"
-description = "A macOS Git client built with Rust"
+description = "枝序 Git：a macOS Git client built with Rust"
 authors = ["Rebased Rust contributors"]
 edition = "2021"
 rust-version = "1.77.2"
