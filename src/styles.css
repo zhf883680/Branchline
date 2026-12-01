@@ -140,6 +140,27 @@ button:focus-visible,
   z-index: 1;
 }
 
+.workspace-location {
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 9px;
+  border-bottom: 1px solid #2b2d32;
+}
+
+.workspace-location .repo-switcher {
+  min-width: 0;
+  max-width: none;
+  flex: 1;
+  background: #24262b;
+}
+
+.workspace-location .branch-switcher {
+  max-width: 125px;
+  flex: 0 1 125px;
+}
+
 .platform-windows .titlebar {
   padding-left: 12px;
 }
