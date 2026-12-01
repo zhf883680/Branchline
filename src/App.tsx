@@ -887,6 +887,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="titlebar" data-tauri-drag-region>
+        <div className="window-drag-region" data-tauri-drag-region />
         <button type="button" className="repo-switcher" onClick={openRepositoryMenu}>
           <FolderGit2 size={15} />
           <span>{snapshot.name}</span>

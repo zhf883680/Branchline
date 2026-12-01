@@ -120,12 +120,24 @@ button:focus-visible,
 .titlebar {
   height: 54px;
   min-height: 54px;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 12px 0 82px;
   border-bottom: 1px solid #292b30;
   background: linear-gradient(180deg, #202126 0%, #1d1e22 100%);
+}
+
+.window-drag-region {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.titlebar > :not(.window-drag-region) {
+  position: relative;
+  z-index: 1;
 }
 
 .platform-windows .titlebar {

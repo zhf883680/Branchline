@@ -18,6 +18,7 @@
         "minWidth": 1080,
         "minHeight": 680,
         "center": true,
+        "resizable": true,
         "theme": "Dark",
         "acceptFirstMouse": true,
         "titleBarStyle": "Overlay",
