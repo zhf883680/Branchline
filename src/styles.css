@@ -185,6 +185,7 @@ button:focus-visible,
   flex: 1;
   min-width: 20px;
   align-self: stretch;
+  pointer-events: none;
 }
 
 .top-actions {

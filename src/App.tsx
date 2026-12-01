@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./api";
 import { BranchesPanel } from "./components/BranchesPanel";
 import { ChangesPanel } from "./components/ChangesPanel";
@@ -125,6 +126,13 @@ export default function App() {
     });
   }, [author, commits, dateFilter, query]);
   const activeDiffTab = diffTabs.find((tab) => tab.id === activeCenterTab);
+  const appWindow = getCurrentWindow();
+
+  function startWindowDrag(event: React.MouseEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    void appWindow.startDragging();
+  }
 
   const notify = useCallback((message: string, type: ToastState["type"] = "success") => {
     setToast({ message, type });
@@ -887,7 +895,10 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="titlebar" data-tauri-drag-region>
-        <div className="window-drag-region" data-tauri-drag-region />
+        <div
+          className="window-drag-region"
+          onMouseDown={startWindowDrag}
+        />
         <button type="button" className="repo-switcher" onClick={openRepositoryMenu}>
           <FolderGit2 size={15} />
           <span>{snapshot.name}</span>
@@ -898,7 +909,7 @@ export default function App() {
           <span>{snapshot.currentBranch ?? `游离 HEAD ${shortHash(snapshot.head ?? "")}`}</span>
           <ChevronDown size={13} />
         </button>
-        <div className="titlebar-spacer" data-tauri-drag-region />
+        <div className="titlebar-spacer" />
         <div className="top-actions">
           <IconButton label="抓取远端" onClick={() => perform({ type: "fetch", remote: null })} disabled={busy}>
             <CloudDownload size={16} />
