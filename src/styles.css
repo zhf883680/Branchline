@@ -1684,6 +1684,72 @@ kbd {
   align-items: stretch;
 }
 
+.large-diff-fallback {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #18191d;
+}
+
+.large-diff-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px;
+  padding: 10px 12px;
+  border: 1px solid #66512a;
+  border-radius: 8px;
+  color: #e7c98f;
+  background: #332a1c;
+}
+
+.large-diff-notice > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.large-diff-notice strong {
+  color: #f1d8a7;
+  font-size: 12px;
+}
+
+.large-diff-notice span {
+  color: #c8ac7d;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.large-diff-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid #2d2f35;
+  user-select: text;
+}
+
+.large-diff-scroll pre {
+  margin: 0;
+  padding: 8px 0 24px;
+  font: 10.5px/1.62 "SF Mono", Menlo, monospace;
+}
+
+.large-diff-scroll pre span {
+  display: block;
+  min-height: 17px;
+  padding: 0 10px;
+  white-space: pre;
+}
+
+.large-diff-more {
+  padding: 7px 12px;
+  color: #9b845e;
+  background: #211f1b;
+  border-top: 1px solid #3e3526;
+  font-size: 10.5px;
+}
+
 .diff-workbench-content .old-diff-table-wrapper,
 .diff-workbench-content .new-diff-table-wrapper {
   min-width: 180px;

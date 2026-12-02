@@ -1,6 +1,7 @@
 import { DiffModeEnum, DiffView } from "@git-diff-view/react";
 import "@git-diff-view/react/styles/diff-view-pure.css";
 import {
+  AlertTriangle,
   Binary,
   Columns2,
   FileCode2,
@@ -19,6 +20,10 @@ import {
 } from "react";
 import type { DiffResult } from "../types";
 import { buildDiffFileContents } from "../lib/split-diff";
+import {
+  analyzeDiffText,
+  type DiffSafetyResult,
+} from "../lib/diff-safety";
 
 const DIFF_SPLIT_STORAGE_KEY = "rebased-rust:diff-split";
 const DIFF_WRAP_STORAGE_KEY = "rebased-rust:diff-wrap";
@@ -44,17 +49,27 @@ export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
     startPercent: number;
     width: number;
   } | null>(null);
+  const safety = useMemo(
+    () => analyzeDiffText(diff?.text ?? ""),
+    [diff?.text],
+  );
   const presentation = useMemo(
-    () => summarizeDiff(diff?.text ?? "", title),
-    [diff?.text, title],
+    () =>
+      safety.isLarge
+        ? { oldFileName: title, newFileName: title, additions: 0, deletions: 0 }
+        : summarizeDiff(diff?.text ?? "", title),
+    [diff?.text, safety.isLarge, title],
   );
   const contents = useMemo(
-    () => buildDiffFileContents(diff?.text ?? ""),
-    [diff?.text],
+    () =>
+      safety.isLarge
+        ? { oldContent: "", newContent: "" }
+        : buildDiffFileContents(diff?.text ?? ""),
+    [diff?.text, safety.isLarge],
   );
   const viewData = useMemo(
     () =>
-      diff?.text.trim()
+      !safety.isLarge && diff?.text.trim()
         ? {
             oldFile: {
               fileName: presentation.oldFileName,
@@ -73,6 +88,7 @@ export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
       diff?.text,
       presentation.newFileName,
       presentation.oldFileName,
+      safety.isLarge,
     ],
   );
 
@@ -160,45 +176,50 @@ export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
         </div>
         <div className="diff-toolbar-actions">
           {diff?.truncated && <span className="diff-limit">内容已截断</span>}
-          {!loading && !diff?.binary && diff?.text.trim() && (
+          {safety.isLarge && <span className="diff-limit">大文件安全模式</span>}
+          {!loading && !diff?.binary && !safety.isLarge && diff?.text.trim() && (
             <div className="diff-stats" aria-label="差异统计">
               <span className="diff-additions">+{presentation.additions}</span>
               <span className="diff-deletions">-{presentation.deletions}</span>
             </div>
           )}
-          <div className="diff-segmented" role="group" aria-label="差异显示方式">
-            <button
-              type="button"
-              className={mode === DiffModeEnum.SplitGitHub ? "active" : ""}
-              title="左右分栏"
-              aria-pressed={mode === DiffModeEnum.SplitGitHub}
-              onClick={() => setMode(DiffModeEnum.SplitGitHub)}
-            >
-              <Columns2 size={14} />
-              分栏
-            </button>
-            <button
-              type="button"
-              className={mode === DiffModeEnum.Unified ? "active" : ""}
-              title="统一视图"
-              aria-pressed={mode === DiffModeEnum.Unified}
-              onClick={() => setMode(DiffModeEnum.Unified)}
-            >
-              <Rows3 size={14} />
-              统一
-            </button>
-          </div>
-          <button
-            type="button"
-            className={`diff-tool-button ${wrap ? "active" : ""}`}
-            title="自动换行"
-            aria-label="自动换行"
-            aria-pressed={wrap}
-            onClick={() => setWrap((value) => !value)}
-          >
-            <WrapText size={15} />
-            <span>换行</span>
-          </button>
+          {!safety.isLarge && (
+            <>
+              <div className="diff-segmented" role="group" aria-label="差异显示方式">
+                <button
+                  type="button"
+                  className={mode === DiffModeEnum.SplitGitHub ? "active" : ""}
+                  title="左右分栏"
+                  aria-pressed={mode === DiffModeEnum.SplitGitHub}
+                  onClick={() => setMode(DiffModeEnum.SplitGitHub)}
+                >
+                  <Columns2 size={14} />
+                  分栏
+                </button>
+                <button
+                  type="button"
+                  className={mode === DiffModeEnum.Unified ? "active" : ""}
+                  title="统一视图"
+                  aria-pressed={mode === DiffModeEnum.Unified}
+                  onClick={() => setMode(DiffModeEnum.Unified)}
+                >
+                  <Rows3 size={14} />
+                  统一
+                </button>
+              </div>
+              <button
+                type="button"
+                className={`diff-tool-button ${wrap ? "active" : ""}`}
+                title="自动换行"
+                aria-label="自动换行"
+                aria-pressed={wrap}
+                onClick={() => setWrap((value) => !value)}
+              >
+                <WrapText size={15} />
+                <span>换行</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
       {loading ? (
@@ -211,6 +232,8 @@ export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
           <Binary size={24} />
           这是二进制文件，无法进行文本对比
         </div>
+      ) : safety.isLarge ? (
+        <LargeDiffFallback safety={safety} />
       ) : !viewData ? (
         <div className="panel-empty compact">
           <FileWarning size={24} />
@@ -236,6 +259,48 @@ export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
       )}
     </section>
   );
+}
+
+function LargeDiffFallback({ safety }: { safety: DiffSafetyResult }) {
+  return (
+    <div className="large-diff-fallback">
+      <div className="large-diff-notice">
+        <AlertTriangle size={18} />
+        <div>
+          <strong>已启用大文件安全模式</strong>
+          <span>
+            {safety.reason}，仅显示前 {safety.previewLines.length.toLocaleString()} 行，避免界面卡死。
+          </span>
+        </div>
+      </div>
+      <div className="large-diff-scroll">
+        <pre>
+          {safety.previewLines.map((line, index) => (
+            <span className={largeDiffLineClass(line)} key={`${index}-${line.slice(0, 20)}`}>
+              {line || " "}
+              {"\n"}
+            </span>
+          ))}
+        </pre>
+      </div>
+      {(safety.omittedLines > 0 || safety.previewTruncated) && (
+        <div className="large-diff-more">
+          {safety.previewTruncated && "过长行或预览内容已截断。"}
+          {safety.omittedLines > 0 &&
+            ` 另有 ${safety.omittedLines.toLocaleString()} 行未显示。`}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function largeDiffLineClass(line: string): string {
+  if (line.startsWith("+++") || line.startsWith("---")) return "diff-file-header";
+  if (line.startsWith("@@")) return "diff-hunk";
+  if (line.startsWith("+")) return "diff-add";
+  if (line.startsWith("-")) return "diff-remove";
+  if (line.startsWith("diff --git") || line.startsWith("index ")) return "diff-meta";
+  return "";
 }
 
 function loadDiffSplit(): number {
