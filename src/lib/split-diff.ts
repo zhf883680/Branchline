@@ -87,6 +87,36 @@ export function parseUnifiedDiff(text: string): SplitDiffRow[] {
   return rows;
 }
 
+export function buildDiffFileContents(text: string): {
+  oldContent: string;
+  newContent: string;
+} {
+  const rows = parseUnifiedDiff(text);
+  const oldLines: string[] = [];
+  const newLines: string[] = [];
+
+  for (const row of rows) {
+    if (row.kind === "row") {
+      if (row.oldLine !== null) {
+        oldLines[row.oldLine - 1] = row.oldText;
+      }
+      if (row.newLine !== null) {
+        newLines[row.newLine - 1] = row.newText;
+      }
+    }
+  }
+
+  return {
+    oldContent: joinLines(oldLines),
+    newContent: joinLines(newLines),
+  };
+}
+
+function joinLines(lines: string[]): string {
+  if (lines.length === 0) return "";
+  return Array.from({ length: lines.length }, (_, index) => lines[index] ?? "").join("\n");
+}
+
 function appendChangeRows(
   rows: SplitDiffRow[],
   removed: string[],

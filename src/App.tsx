@@ -16,7 +16,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./api";
@@ -65,6 +65,20 @@ type DiffTab = {
   loading: boolean;
 };
 
+type PaneSide = "left" | "right";
+
+type PaneLayout = {
+  left: number;
+  right: number;
+};
+
+const DEFAULT_PANE_LAYOUT: PaneLayout = { left: 286, right: 390 };
+const PANE_MIN_WIDTH = { left: 236, right: 300 };
+const PANE_MAX_WIDTH = { left: 430, right: 560 };
+const CENTER_MIN_WIDTH = 360;
+const PANE_RESIZER_WIDTH = 7;
+const PANE_LAYOUT_STORAGE_KEY = "rebased-rust:pane-layout";
+
 const OPERATION_LABELS: Record<string, string> = {
   merge: "合并",
   rebase: "变基",
@@ -100,6 +114,16 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [recents, setRecents] = useState<string[]>(loadRecents);
   const [cacheReadyRoot, setCacheReadyRoot] = useState<string | null>(null);
+  const [paneLayout, setPaneLayout] = useState<PaneLayout>(loadPaneLayout);
+  const [resizingPane, setResizingPane] = useState<PaneSide | null>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const paneDragRef = useRef<{
+    side: PaneSide;
+    startX: number;
+    left: number;
+    right: number;
+    total: number;
+  } | null>(null);
 
   const repoRoot = snapshot?.root ?? null;
   const layout = useMemo(() => layoutCommitGraph(commits), [commits]);
@@ -126,6 +150,108 @@ export default function App() {
     });
   }, [author, commits, dateFilter, query]);
   const activeDiffTab = diffTabs.find((tab) => tab.id === activeCenterTab);
+
+  useEffect(() => {
+    localStorage.setItem(PANE_LAYOUT_STORAGE_KEY, JSON.stringify(paneLayout));
+  }, [paneLayout]);
+
+  useEffect(() => {
+    if (!resizingPane) return;
+
+    document.body.classList.add("pane-resizing");
+    const handlePointerMove = (event: PointerEvent) => {
+      const drag = paneDragRef.current;
+      if (!drag) return;
+      const delta = event.clientX - drag.startX;
+      const maxWidthFromWorkspace =
+        drag.total -
+        (drag.side === "left" ? drag.right : drag.left) -
+        CENTER_MIN_WIDTH -
+        PANE_RESIZER_WIDTH * 2;
+
+      setPaneLayout((current) => {
+        if (drag.side === "left") {
+          return {
+            ...current,
+            left: clampNumber(
+              drag.left + delta,
+              PANE_MIN_WIDTH.left,
+              Math.min(PANE_MAX_WIDTH.left, maxWidthFromWorkspace),
+            ),
+          };
+        }
+        return {
+          ...current,
+          right: clampNumber(
+            drag.right - delta,
+            PANE_MIN_WIDTH.right,
+            Math.min(PANE_MAX_WIDTH.right, maxWidthFromWorkspace),
+          ),
+        };
+      });
+    };
+
+    const finishResize = () => {
+      paneDragRef.current = null;
+      setResizingPane(null);
+      document.body.classList.remove("pane-resizing");
+    };
+
+    document.addEventListener("pointermove", handlePointerMove);
+    document.addEventListener("pointerup", finishResize);
+    document.addEventListener("pointercancel", finishResize);
+    return () => {
+      document.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("pointerup", finishResize);
+      document.removeEventListener("pointercancel", finishResize);
+      document.body.classList.remove("pane-resizing");
+    };
+  }, [resizingPane]);
+
+  function beginPaneResize(side: PaneSide, event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    paneDragRef.current = {
+      side,
+      startX: event.clientX,
+      left: paneLayout.left,
+      right: paneLayout.right,
+      total: workspaceRef.current?.getBoundingClientRect().width ?? window.innerWidth,
+    };
+    setResizingPane(side);
+  }
+
+  function nudgePane(side: PaneSide, direction: -1 | 1, event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const keyboardDelta = event.key === "ArrowLeft" ? -18 : 18;
+    const total = workspaceRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+    setPaneLayout((current) => {
+      if (side === "left") {
+        const maxWidthFromWorkspace =
+          total - current.right - CENTER_MIN_WIDTH - PANE_RESIZER_WIDTH * 2;
+        return {
+          ...current,
+          left: clampNumber(
+            current.left + keyboardDelta * direction,
+            PANE_MIN_WIDTH.left,
+            Math.min(PANE_MAX_WIDTH.left, maxWidthFromWorkspace),
+          ),
+        };
+      }
+      const maxWidthFromWorkspace =
+        total - current.left - CENTER_MIN_WIDTH - PANE_RESIZER_WIDTH * 2;
+      return {
+        ...current,
+        right: clampNumber(
+          current.right - keyboardDelta * direction,
+          PANE_MIN_WIDTH.right,
+          Math.min(PANE_MAX_WIDTH.right, maxWidthFromWorkspace),
+        ),
+      };
+    });
+  }
 
   function startWindowDrag(event: React.MouseEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -942,6 +1068,18 @@ export default function App() {
           className="window-drag-region"
           onMouseDown={startWindowDrag}
         />
+        <div className="titlebar-workspace">
+          <button type="button" className="repo-switcher" onClick={openRepositoryMenu}>
+            <FolderGit2 size={15} />
+            <span>{snapshot.name}</span>
+            <ChevronDown size={13} />
+          </button>
+          <button type="button" className="branch-switcher" onClick={openBranchMenu}>
+            <GitBranch size={15} />
+            <span>{snapshot.currentBranch ?? `游离 HEAD ${shortHash(snapshot.head ?? "")}`}</span>
+            <ChevronDown size={13} />
+          </button>
+        </div>
         <div className="titlebar-spacer" />
         <div className="top-actions">
           <IconButton label="抓取远端" onClick={() => perform({ type: "fetch", remote: null })} disabled={busy}>
@@ -977,20 +1115,8 @@ export default function App() {
         </div>
       )}
 
-      <div className="workspace">
-        <aside className="left-pane">
-          <div className="workspace-location">
-            <button type="button" className="repo-switcher" onClick={openRepositoryMenu}>
-              <FolderGit2 size={15} />
-              <span>{snapshot.name}</span>
-              <ChevronDown size={13} />
-            </button>
-            <button type="button" className="branch-switcher" onClick={openBranchMenu}>
-              <GitBranch size={15} />
-              <span>{snapshot.currentBranch ?? `游离 HEAD ${shortHash(snapshot.head ?? "")}`}</span>
-              <ChevronDown size={13} />
-            </button>
-          </div>
+      <div className="workspace" ref={workspaceRef}>
+        <aside className="left-pane" style={{ width: paneLayout.left }}>
           <div className="pane-tabs">
             <button
               type="button"
@@ -1039,6 +1165,21 @@ export default function App() {
             />
           )}
         </aside>
+
+        <div
+          role="separator"
+          aria-label="调整左侧栏宽度"
+          aria-orientation="vertical"
+          aria-valuemin={PANE_MIN_WIDTH.left}
+          aria-valuemax={PANE_MAX_WIDTH.left}
+          aria-valuenow={Math.round(paneLayout.left)}
+          tabIndex={0}
+          className={`pane-resizer ${resizingPane === "left" ? "active" : ""}`}
+          onPointerDown={(event) => beginPaneResize("left", event)}
+          onKeyDown={(event) => nudgePane("left", 1, event)}
+        >
+          <span />
+        </div>
 
         <main className="center-pane">
           <div className="workspace-tabs">
@@ -1150,7 +1291,22 @@ export default function App() {
           )}
         </main>
 
-        <aside className="right-pane">
+        <div
+          role="separator"
+          aria-label="调整右侧栏宽度"
+          aria-orientation="vertical"
+          aria-valuemin={PANE_MIN_WIDTH.right}
+          aria-valuemax={PANE_MAX_WIDTH.right}
+          aria-valuenow={Math.round(paneLayout.right)}
+          tabIndex={0}
+          className={`pane-resizer ${resizingPane === "right" ? "active" : ""}`}
+          onPointerDown={(event) => beginPaneResize("right", event)}
+          onKeyDown={(event) => nudgePane("right", 1, event)}
+        >
+          <span />
+        </div>
+
+        <aside className="right-pane" style={{ width: paneLayout.right }}>
           <div className="right-pane-title">
             <div>
               <Clock3 size={16} />
@@ -1218,6 +1374,32 @@ function loadRecents(): string[] {
   } catch {
     return [];
   }
+}
+
+function loadPaneLayout(): PaneLayout {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null",
+    ) as Partial<PaneLayout> | null;
+    return {
+      left: clampNumber(
+        stored?.left ?? DEFAULT_PANE_LAYOUT.left,
+        PANE_MIN_WIDTH.left,
+        PANE_MAX_WIDTH.left,
+      ),
+      right: clampNumber(
+        stored?.right ?? DEFAULT_PANE_LAYOUT.right,
+        PANE_MIN_WIDTH.right,
+        PANE_MAX_WIDTH.right,
+      ),
+    };
+  } catch {
+    return DEFAULT_PANE_LAYOUT;
+  }
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
 function basename(path: string): string {

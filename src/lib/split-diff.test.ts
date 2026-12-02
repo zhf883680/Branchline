@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseUnifiedDiff } from "./split-diff";
+import { buildDiffFileContents, parseUnifiedDiff } from "./split-diff";
 
 describe("parseUnifiedDiff", () => {
   it("pairs removed and added lines for side-by-side rendering", () => {
@@ -63,5 +63,23 @@ describe("parseUnifiedDiff", () => {
         changed: true,
       },
     ]);
+  });
+
+  it("reconstructs file contents with original line numbers for diff highlighting", () => {
+    const content = buildDiffFileContents(`diff --git a/file.ts b/file.ts
+--- a/file.ts
++++ b/file.ts
+@@ -2,3 +2,4 @@
+ context
+-before
++after
++extra
+ tail
+`);
+
+    expect(content).toEqual({
+      oldContent: "\ncontext\nbefore\ntail",
+      newContent: "\ncontext\nafter\nextra\ntail",
+    });
   });
 });

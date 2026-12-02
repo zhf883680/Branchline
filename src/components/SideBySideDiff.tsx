@@ -1,7 +1,30 @@
-import { Binary, FileWarning, LoaderCircle } from "lucide-react";
-import { useMemo } from "react";
+import { DiffModeEnum, DiffView } from "@git-diff-view/react";
+import "@git-diff-view/react/styles/diff-view-pure.css";
+import {
+  Binary,
+  Columns2,
+  FileCode2,
+  FileWarning,
+  LoaderCircle,
+  Rows3,
+  WrapText,
+} from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { DiffResult } from "../types";
-import { parseUnifiedDiff } from "../lib/split-diff";
+import { buildDiffFileContents } from "../lib/split-diff";
+
+const DIFF_SPLIT_STORAGE_KEY = "rebased-rust:diff-split";
+const DIFF_WRAP_STORAGE_KEY = "rebased-rust:diff-wrap";
+const DEFAULT_DIFF_SPLIT = 50;
+const MIN_DIFF_SPLIT = 24;
+const MAX_DIFF_SPLIT = 76;
 
 type Props = {
   title: string;
@@ -11,16 +34,172 @@ type Props = {
 };
 
 export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
-  const rows = useMemo(() => parseUnifiedDiff(diff?.text ?? ""), [diff?.text]);
+  const [mode, setMode] = useState(DiffModeEnum.SplitGitHub);
+  const [wrap, setWrap] = useState(loadDiffWrap);
+  const [splitPercent, setSplitPercent] = useState(loadDiffSplit);
+  const [resizingSplit, setResizingSplit] = useState(false);
+  const diffContentRef = useRef<HTMLDivElement>(null);
+  const splitDragRef = useRef<{
+    startX: number;
+    startPercent: number;
+    width: number;
+  } | null>(null);
+  const presentation = useMemo(
+    () => summarizeDiff(diff?.text ?? "", title),
+    [diff?.text, title],
+  );
+  const contents = useMemo(
+    () => buildDiffFileContents(diff?.text ?? ""),
+    [diff?.text],
+  );
+  const viewData = useMemo(
+    () =>
+      diff?.text.trim()
+        ? {
+            oldFile: {
+              fileName: presentation.oldFileName,
+              content: contents.oldContent,
+            },
+            newFile: {
+              fileName: presentation.newFileName,
+              content: contents.newContent,
+            },
+            hunks: [diff.text],
+          }
+        : null,
+    [
+      contents.newContent,
+      contents.oldContent,
+      diff?.text,
+      presentation.newFileName,
+      presentation.oldFileName,
+    ],
+  );
+
+  useEffect(() => {
+    localStorage.setItem(DIFF_SPLIT_STORAGE_KEY, splitPercent.toFixed(2));
+  }, [splitPercent]);
+
+  useEffect(() => {
+    localStorage.setItem(DIFF_WRAP_STORAGE_KEY, String(wrap));
+  }, [wrap]);
+
+  useEffect(() => {
+    if (!wrap) return;
+    const frame = window.requestAnimationFrame(() => {
+      diffContentRef.current
+        ?.querySelectorAll<HTMLElement>(
+          ".old-diff-table-wrapper, .new-diff-table-wrapper",
+        )
+        .forEach((element) => {
+          element.scrollLeft = 0;
+        });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [diff?.text, mode, wrap]);
+
+  useEffect(() => {
+    if (!resizingSplit) return;
+
+    document.body.classList.add("diff-resizing");
+    const handlePointerMove = (event: PointerEvent) => {
+      const drag = splitDragRef.current;
+      if (!drag) return;
+      const deltaPercent = ((event.clientX - drag.startX) / drag.width) * 100;
+      setSplitPercent(
+        clampPercent(drag.startPercent + deltaPercent),
+      );
+    };
+    const finishResize = () => {
+      splitDragRef.current = null;
+      setResizingSplit(false);
+    };
+
+    document.addEventListener("pointermove", handlePointerMove);
+    document.addEventListener("pointerup", finishResize);
+    document.addEventListener("pointercancel", finishResize);
+    return () => {
+      document.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("pointerup", finishResize);
+      document.removeEventListener("pointercancel", finishResize);
+      document.body.classList.remove("diff-resizing");
+    };
+  }, [resizingSplit]);
+
+  function beginSplitResize(event: ReactPointerEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (!target.closest(".diff-split-line") || !diffContentRef.current) return;
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const rect = diffContentRef.current.getBoundingClientRect();
+    splitDragRef.current = {
+      startX: event.clientX,
+      startPercent: splitPercent,
+      width: Math.max(rect.width, 1),
+    };
+    setResizingSplit(true);
+  }
+
+  function resetSplit(event: React.MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (!target.closest(".diff-split-line")) return;
+    setSplitPercent(DEFAULT_DIFF_SPLIT);
+  }
 
   return (
-    <section className="split-diff-view">
-      <div className="split-diff-toolbar">
-        <div>
-          <strong>{title}</strong>
-          <span>{subtitle}</span>
+    <section className="split-diff-view diff-workbench">
+      <div className="diff-workbench-toolbar">
+        <div className="diff-file-identity">
+          <span className="diff-file-icon">
+            <FileCode2 size={16} />
+          </span>
+          <div>
+            <strong>{title}</strong>
+            <span>{subtitle}</span>
+          </div>
         </div>
-        {diff?.truncated && <span className="diff-limit">差异内容已截断</span>}
+        <div className="diff-toolbar-actions">
+          {diff?.truncated && <span className="diff-limit">内容已截断</span>}
+          {!loading && !diff?.binary && diff?.text.trim() && (
+            <div className="diff-stats" aria-label="差异统计">
+              <span className="diff-additions">+{presentation.additions}</span>
+              <span className="diff-deletions">-{presentation.deletions}</span>
+            </div>
+          )}
+          <div className="diff-segmented" role="group" aria-label="差异显示方式">
+            <button
+              type="button"
+              className={mode === DiffModeEnum.SplitGitHub ? "active" : ""}
+              title="左右分栏"
+              aria-pressed={mode === DiffModeEnum.SplitGitHub}
+              onClick={() => setMode(DiffModeEnum.SplitGitHub)}
+            >
+              <Columns2 size={14} />
+              分栏
+            </button>
+            <button
+              type="button"
+              className={mode === DiffModeEnum.Unified ? "active" : ""}
+              title="统一视图"
+              aria-pressed={mode === DiffModeEnum.Unified}
+              onClick={() => setMode(DiffModeEnum.Unified)}
+            >
+              <Rows3 size={14} />
+              统一
+            </button>
+          </div>
+          <button
+            type="button"
+            className={`diff-tool-button ${wrap ? "active" : ""}`}
+            title="自动换行"
+            aria-label="自动换行"
+            aria-pressed={wrap}
+            onClick={() => setWrap((value) => !value)}
+          >
+            <WrapText size={15} />
+            <span>换行</span>
+          </button>
+        </div>
       </div>
       {loading ? (
         <div className="panel-empty compact">
@@ -32,46 +211,77 @@ export function SideBySideDiff({ title, subtitle, diff, loading }: Props) {
           <Binary size={24} />
           这是二进制文件，无法进行文本对比
         </div>
-      ) : rows.length === 0 ? (
+      ) : !viewData ? (
         <div className="panel-empty compact">
           <FileWarning size={24} />
           没有可显示的文本差异
         </div>
       ) : (
-        <div className="split-diff-scroll">
-          <div className="split-diff-header">
-            <span />
-            <strong>旧版本</strong>
-            <span />
-            <strong>新版本</strong>
-          </div>
-          {rows.map((row, index) =>
-            row.kind === "hunk" ? (
-              <div className="split-diff-hunk" key={`hunk-${index}`}>
-                {row.header}
-              </div>
-            ) : (
-              <div
-                className={`split-diff-row ${row.changed ? "changed" : ""}`}
-                key={`row-${index}`}
-              >
-                <span className="split-line-number">
-                  {row.oldLine ?? ""}
-                </span>
-                <code className={row.oldLine !== null ? "removed" : "empty"}>
-                  {row.oldText}
-                </code>
-                <span className="split-line-number">
-                  {row.newLine ?? ""}
-                </span>
-                <code className={row.newLine !== null ? "added" : "empty"}>
-                  {row.newText}
-                </code>
-              </div>
-            ),
-          )}
+        <div
+          className={`diff-workbench-content ${wrap ? "wrap-enabled" : ""} ${resizingSplit ? "is-resizing" : ""}`}
+          ref={diffContentRef}
+          style={{ "--diff-split": `${splitPercent}%` } as CSSProperties}
+          onPointerDown={beginSplitResize}
+          onDoubleClick={resetSplit}
+        >
+          <DiffView
+            data={viewData}
+            diffViewMode={mode}
+            diffViewTheme="dark"
+            diffViewHighlight
+            diffViewWrap={false}
+            diffViewFontSize={12}
+          />
         </div>
       )}
     </section>
   );
+}
+
+function loadDiffSplit(): number {
+  const stored = Number(localStorage.getItem(DIFF_SPLIT_STORAGE_KEY));
+  return Number.isFinite(stored) && stored > 0
+    ? clampPercent(stored)
+    : DEFAULT_DIFF_SPLIT;
+}
+
+function loadDiffWrap(): boolean {
+  const stored = localStorage.getItem(DIFF_WRAP_STORAGE_KEY);
+  return stored === null ? true : stored === "true";
+}
+
+function clampPercent(value: number): number {
+  return Math.min(Math.max(value, MIN_DIFF_SPLIT), MAX_DIFF_SPLIT);
+}
+
+function summarizeDiff(text: string, fallbackName: string) {
+  const lines = text.split("\n");
+  let oldFileName = fallbackName;
+  let newFileName = fallbackName;
+  let additions = 0;
+  let deletions = 0;
+  let inHunk = false;
+
+  for (const line of lines) {
+    if (line.startsWith("--- ")) {
+      oldFileName = diffPath(line.slice(4), fallbackName);
+      inHunk = false;
+    } else if (line.startsWith("+++ ")) {
+      newFileName = diffPath(line.slice(4), fallbackName);
+      inHunk = false;
+    } else if (line.startsWith("@@")) {
+      inHunk = true;
+    } else if (inHunk && line.startsWith("+") && !line.startsWith("+++")) {
+      additions += 1;
+    } else if (inHunk && line.startsWith("-") && !line.startsWith("---")) {
+      deletions += 1;
+    }
+  }
+
+  return { oldFileName, newFileName, additions, deletions };
+}
+
+function diffPath(value: string, fallback: string): string {
+  const path = value.trim().replace(/^[ab]\//, "");
+  return path && path !== "/dev/null" ? path : fallback;
 }
